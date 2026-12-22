@@ -10,7 +10,7 @@ const USAGE = `Usage: npm run backup -- [command]
   restore <file>   restore a backup into the empty database of OWNER_DATABASE_URL
   schedule         print a launchd job that does create and check every day`;
 
-function setting(name: "OWNER_DATABASE_URL" | "BACKUP_DIR"): string {
+function setting(name: "OWNER_DATABASE_URL" | "BACKUP_DIR" | "BACKUP_KEY"): string {
   const value = process.env[name];
   if (!value) throw new Error(`${name} is not set`);
   return value;
@@ -27,20 +27,20 @@ async function lastBackup(): Promise<string> {
 const COMMANDS: Record<string, { args: [least: number, most: number]; run: (file?: string) => Promise<void> }> = {
   create: {
     args: [0, 0],
-    run: async () => console.log(`Saved ${await createBackup(setting("OWNER_DATABASE_URL"), setting("BACKUP_DIR"))}`),
+    run: async () => console.log(`Saved ${await createBackup(setting("OWNER_DATABASE_URL"), setting("BACKUP_DIR"), setting("BACKUP_KEY"))}`),
   },
   check: {
     args: [0, 1],
     run: async (given) => {
       const file = given ? resolve(given) : await lastBackup();
-      const { entries, newer } = await checkBackup(file, setting("OWNER_DATABASE_URL"));
+      const { entries, newer } = await checkBackup(file, setting("OWNER_DATABASE_URL"), setting("BACKUP_KEY"));
       console.log(`${file} restores and agrees with the ledger.\nEntries: ${entries}. Posted since: ${newer}.`);
     },
   },
   restore: {
     args: [1, 1],
     run: async (file) => {
-      await restoreBackup(resolve(file!), setting("OWNER_DATABASE_URL"));
+      await restoreBackup(resolve(file!), setting("OWNER_DATABASE_URL"), setting("BACKUP_KEY"));
       console.log("Restored. Now run: npm run db:migrate");
     },
   },

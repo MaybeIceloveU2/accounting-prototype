@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import { createHmac } from "node:crypto";
 import { mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -19,6 +20,7 @@ const fixture = (name: string) => readFileSync(`test/fixtures/${name}.csv`);
 const owner = testDatabaseUrl();
 const emptyUrl = owner.replace(/_test$/, "_restored_test");
 const emptyName = pg.escapeIdentifier(new URL(emptyUrl).pathname.slice(1));
+const KEY = "synthetic key, only for these tests";
 let folder: string;
 
 const databases = async () => (await pool.query("SELECT datname FROM pg_database ORDER BY 1")).rows.map((row) => row.datname);
@@ -38,20 +40,20 @@ afterEach(() => rmSync(folder, { recursive: true }));
 afterAll(() => pool.end());
 
 describe("creating a backup", () => {
-  test("writes a dump and its checksum, which only the user can read", async () => {
-    const file = await createBackup(owner, folder);
-    expect(readdirSync(folder).toSorted()).toEqual([file, `${file}.sha256`].map((path) => path.slice(folder.length + 1)));
+  test("writes a dump and its signature, which only the user can read", async () => {
+    const file = await createBackup(owner, folder, KEY);
+    expect(readdirSync(folder).toSorted()).toEqual([file, `${file}.hmac`].map((path) => path.slice(folder.length + 1)));
     expect(statSync(file).mode & 0o777).toBe(0o600);
-    expect(spawnSync("shasum", ["-a", "256", "-c", `${file}.sha256`], { cwd: folder }).status).toBe(0);
+    expect(readFileSync(`${file}.hmac`, "utf8")).toBe(createHmac("sha256", KEY).update(readFileSync(file)).digest("hex"));
   });
 
   test("refuses a folder that does not exist, such as a disk that is not connected", async () => {
-    await expect(createBackup(owner, join(folder, "disk"))).rejects.toThrow("Is the disk connected?");
-    await expect(createBackup(owner, "backups")).rejects.toThrow("must be an absolute path");
+    await expect(createBackup(owner, join(folder, "disk"), KEY)).rejects.toThrow("Is the disk connected?");
+    await expect(createBackup(owner, "backups", KEY)).rejects.toThrow("must be an absolute path");
   });
 
   test("leaves nothing behind when the dump fails", async () => {
-    await expect(createBackup(owner.replace(/_test$/, "_missing_test"), folder)).rejects.toThrow("does not exist");
+    await expect(createBackup(owner.replace(/_test$/, "_missing_test"), folder, KEY)).rejects.toThrow("does not exist");
     expect(readdirSync(folder)).toEqual([]);
   });
 });
@@ -59,45 +61,57 @@ describe("creating a backup", () => {
 describe("S6: checking a backup", () => {
   test("restores it apart from the ledger and finds the same entries", async () => {
     const before = await databases();
-    const file = await createBackup(owner, folder);
-    expect(await checkBackup(file, owner)).toEqual({ entries: 9, newer: 0 });
+    const file = await createBackup(owner, folder, KEY);
+    expect(await checkBackup(file, owner, KEY)).toEqual({ entries: 9, newer: 0 });
     expect(await databases()).toEqual(before);
   });
 
   test("counts what was posted after the backup", async () => {
-    const file = await createBackup(owner, folder);
+    const file = await createBackup(owner, folder, KEY);
     await post();
-    expect(await checkBackup(file, owner)).toEqual({ entries: 9, newer: 1 });
+    expect(await checkBackup(file, owner, KEY)).toEqual({ entries: 9, newer: 1 });
   });
 
   test("fails when an entry differs from the ledger", async () => {
-    const file = await createBackup(owner, folder);
+    const file = await createBackup(owner, folder, KEY);
     const change = (text: string) => pool.query(`
       BEGIN; SET LOCAL session_replication_role = replica;
       UPDATE journal_entries SET description = ${text} WHERE id = 1; COMMIT`);
     await change("description || '!'");
     try {
-      await expect(checkBackup(file, owner)).rejects.toThrow("differ from the ledger");
+      await expect(checkBackup(file, owner, KEY)).rejects.toThrow("differ from the ledger");
     } finally {
       await change("rtrim(description, '!')");
     }
   });
 
-  test("fails for a damaged file, a missing checksum and a file that is no backup", async () => {
+  test("fails for a damaged file and a missing signature", async () => {
     const before = await databases();
-    const file = await createBackup(owner, folder);
+    const file = await createBackup(owner, folder, KEY);
     const good = readFileSync(file);
     const damaged = Buffer.from(good);
     damaged[Math.floor(good.length / 2)]! ^= 1;
     writeFileSync(file, damaged);
-    await expect(checkBackup(file, owner)).rejects.toThrow("does not match its checksum");
+    await expect(checkBackup(file, owner, KEY)).rejects.toThrow("does not match its signature");
     writeFileSync(file, good.subarray(0, 1000));
-    await expect(checkBackup(file, owner)).rejects.toThrow("does not match its checksum");
+    await expect(checkBackup(file, owner, KEY)).rejects.toThrow("does not match its signature");
     writeFileSync(file, good);
-    renameSync(`${file}.sha256`, join(folder, "gone"));
-    await expect(checkBackup(file, owner)).rejects.toThrow("has no checksum");
+    renameSync(`${file}.hmac`, join(folder, "gone"));
+    await expect(checkBackup(file, owner, KEY)).rejects.toThrow("has no signature");
     expect(await databases()).toEqual(before);
   });
+});
+
+// A restore runs what is in the file as the owner of the database, so a file from somebody else is dangerous.
+test("refuses a backup that was made without the key, before anything in it runs", async () => {
+  const file = await createBackup(owner, folder, "somebody else, who can write to the disk");
+  await expect(checkBackup(file, owner, KEY)).rejects.toThrow("does not match its signature");
+  await expect(restoreBackup(file, emptyUrl, KEY)).rejects.toThrow("does not match its signature");
+});
+
+test("refuses a key that is easy to guess", async () => {
+  await expect(createBackup(owner, folder, "short")).rejects.toThrow("BACKUP_KEY must have at least 32 characters");
+  expect(readdirSync(folder)).toEqual([]);
 });
 
 describe("restoring a backup", () => {
@@ -105,8 +119,8 @@ describe("restoring a backup", () => {
   afterEach(async () => { await pool.query(`DROP DATABASE ${emptyName} WITH (FORCE)`); });
 
   test("brings back the balances and the rules", async () => {
-    const file = await createBackup(owner, folder);
-    await restoreBackup(file, emptyUrl);
+    const file = await createBackup(owner, folder, KEY);
+    await restoreBackup(file, emptyUrl, KEY);
     const restored = new pg.Pool({ connectionString: emptyUrl });
     try {
       expect(await trialBalance(drizzle(restored), "2025-12-31")).toEqual(await trialBalance(db, "2025-12-31"));
@@ -119,15 +133,15 @@ describe("restoring a backup", () => {
   });
 
   test("never writes into a database that already has tables", async () => {
-    const file = await createBackup(owner, folder);
-    await expect(restoreBackup(file, owner)).rejects.toThrow("is not empty");
+    const file = await createBackup(owner, folder, KEY);
+    await expect(restoreBackup(file, owner, KEY)).rejects.toThrow("is not empty");
   });
 });
 
 describe("the command", () => {
   const run = (...args: string[]) => {
     const { status, stdout, stderr } = spawnSync(process.execPath, ["src/backup/cli.ts", ...args], {
-      encoding: "utf8", env: { ...process.env, OWNER_DATABASE_URL: owner, BACKUP_DIR: folder },
+      encoding: "utf8", env: { ...process.env, OWNER_DATABASE_URL: owner, BACKUP_DIR: folder, BACKUP_KEY: KEY },
     });
     return { status, stdout, stderr };
   };

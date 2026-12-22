@@ -1,9 +1,8 @@
 import { spawn } from "node:child_process";
-import { createHash } from "node:crypto";
+import { createHmac } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { open, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
-import { basename, isAbsolute, join } from "node:path";
-import { pipeline } from "node:stream/promises";
+import { isAbsolute, join } from "node:path";
 import pg from "pg";
 import { APP_ROLE } from "../db/app-role.ts";
 
@@ -45,14 +44,20 @@ async function withClient<T>(url: string, work: (client: pg.Client) => Promise<T
   }
 }
 
-async function checksum(path: string): Promise<string> {
-  const hash = createHash("sha256");
-  await pipeline(createReadStream(path), hash);
+/**
+ * Restoring runs what is in the file as the owner of the database, and the disk can be somewhere else
+ * for a while. A checksum could be replaced together with the file, but this needs the key.
+ */
+async function signatureOf(path: string, key: string): Promise<string> {
+  if (key.length < 32) throw new Error("BACKUP_KEY must have at least 32 characters");
+  const hash = createHmac("sha256", key);
+  // Not with pipeline(), which already takes the digest of an Hmac, so a second one is wrong.
+  for await (const chunk of createReadStream(path)) hash.update(chunk);
   return hash.digest("hex");
 }
 
 /** Saves the whole database as one file in `folder`, and returns its path. */
-export async function createBackup(ownerUrl: string, folder: string): Promise<string> {
+export async function createBackup(ownerUrl: string, folder: string, key: string): Promise<string> {
   if (!isAbsolute(folder)) throw new Error("BACKUP_DIR must be an absolute path");
   // The folder is never created, because then a missing disk would look like a working backup.
   if (!(await stat(folder).catch(() => undefined))?.isDirectory()) throw new Error(`There is no folder ${folder}. Is the disk connected?`);
@@ -62,7 +67,7 @@ export async function createBackup(ownerUrl: string, folder: string): Promise<st
   const { user, name } = databaseOf(ownerUrl);
   try {
     await runTool(["pg_dump", "--format=custom", `--username=${user}`, name], { output: partial });
-    await writeFile(`${file}.sha256`, `${await checksum(partial)}  ${basename(file)}\n`, { mode: 0o600 });
+    await writeFile(`${file}.hmac`, await signatureOf(partial, key), { mode: 0o600 });
     // Last, so a file with the final name is always complete.
     await rename(partial, file);
   } catch (error) {
@@ -72,14 +77,14 @@ export async function createBackup(ownerUrl: string, folder: string): Promise<st
   return file;
 }
 
-async function assertUndamaged(file: string): Promise<void> {
-  const expected = await readFile(`${file}.sha256`, "utf8").catch(() => { throw new Error(`${file} has no checksum`); });
-  if (expected.split(" ")[0] !== (await checksum(file))) throw new Error(`${file} does not match its checksum`);
+async function assertOurs(file: string, key: string): Promise<void> {
+  const signature = await readFile(`${file}.hmac`, "utf8").catch(() => { throw new Error(`${file} has no signature`); });
+  if (signature !== (await signatureOf(file, key))) throw new Error(`${file} does not match its signature, so it is damaged or was made with another key`);
 }
 
 /** Restores a backup into an empty database. All of it is restored, or nothing. */
-export async function restoreBackup(file: string, ownerUrl: string): Promise<void> {
-  await assertUndamaged(file);
+export async function restoreBackup(file: string, ownerUrl: string, key: string): Promise<void> {
+  await assertOurs(file, key);
   const { user, name } = databaseOf(ownerUrl);
   await withClient(ownerUrl, async (client) => {
     const { rows } = await client.query("SELECT FROM pg_class WHERE relnamespace = 'public'::regnamespace LIMIT 1");
@@ -109,8 +114,8 @@ const lastEntry = async (client: pg.Client) =>
   (await client.query<{ id: string }>("SELECT coalesce(max(id), 0) AS id FROM journal_entries")).rows[0]!.id;
 
 /** Proves that a backup works: restores it into a temporary database and compares it with the ledger. */
-export async function checkBackup(file: string, ownerUrl: string): Promise<{ entries: number; newer: number }> {
-  await assertUndamaged(file);
+export async function checkBackup(file: string, ownerUrl: string, key: string): Promise<{ entries: number; newer: number }> {
+  await assertOurs(file, key);
   const temporary = new URL(ownerUrl);
   temporary.pathname += "_restore_check";
   const name = pg.escapeIdentifier(databaseOf(temporary.href).name);
@@ -120,7 +125,7 @@ export async function checkBackup(file: string, ownerUrl: string): Promise<{ ent
     await ledger.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
     await ledger.query(`CREATE DATABASE ${name}`);
     try {
-      await restoreBackup(file, temporary.href);
+      await restoreBackup(file, temporary.href, key);
       const { last, restored } = await withClient(temporary.href, async (client) => {
         const id = await lastEntry(client);
         return { last: id, restored: await ledgerUpTo(client, id) };
