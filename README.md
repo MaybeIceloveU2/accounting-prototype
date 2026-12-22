@@ -24,6 +24,10 @@ npm run dev
 
 PostgreSQL ของโปรเจกต์ใช้พอร์ต `5433` เพื่อไม่ชนกับตัวที่อาจติดตั้งในเครื่องที่พอร์ต `5432`
 
+แอปและทุกคำสั่งใช้ role `accounting_app` ใน `DATABASE_URL` ซึ่งปิดกฎของบัญชี แก้ หรือลบรายการไม่ได้
+ส่วน `OWNER_DATABASE_URL` เป็นเจ้าของฐานข้อมูล ใช้เฉพาะ migration และ backup
+ถ้ามี `.env` จากรุ่นก่อน ให้เทียบกับ `.env.example` แล้วเพิ่มค่าที่ขาด
+
 ## คำสั่ง
 
 | คำสั่ง | ใช้ทำอะไร |
@@ -37,8 +41,10 @@ PostgreSQL ของโปรเจกต์ใช้พอร์ต `5433` เ�
 | `npm run reconcile -- <เดือน> <งบทดลอง> <บัญชีแยกประเภท>` | เทียบยอดกับโปรแกรมเดิม ดูหัวข้อเทียบยอด |
 | `npm run report -- <รายงาน>` | แสดงงบการเงินและรายงานภาษี ดูหัวข้องบการเงินและรายงานภาษี |
 | `npm run close -- <คำสั่ง>` | ปิดเดือนหรือปิดสิ้นปี ดูหัวข้อปิดงวด |
+| `npm run backup` | สำรองข้อมูล ดูหัวข้อสำรองข้อมูล |
+| `npm run restore-check` | ทดสอบว่า backup ล่าสุดกู้คืนได้จริง |
 | `npm run db:generate` | สร้าง migration จาก `src/db/schema.ts` |
-| `npm run db:migrate` | รัน migration ที่ยังไม่ได้รัน |
+| `npm run db:migrate` | รัน migration ที่ยังไม่ได้รัน และตั้งรหัสผ่านให้ role ของแอป |
 | `docker compose down` | ปิดฐานข้อมูล ข้อมูลยังอยู่ |
 
 `npm test` จะลบและสร้างฐานข้อมูลใน `TEST_DATABASE_URL` ใหม่ทุกครั้ง
@@ -129,6 +135,48 @@ npm run close -- month 2568-12
 - สิ้นปีให้ปิด ม.ค.–พ.ย. ก่อน แล้วใช้ `npm run close -- year <ปี>` ซึ่งโอนรายได้และค่าใช้จ่ายเข้ากำไรสะสม แล้วปิดเดือน ธ.ค. พร้อมกัน
 - ลงรายการปรับปรุงสิ้นปีและเทียบยอด ธ.ค. กับโปรแกรมเดิมให้เสร็จก่อนปิดปี เพราะหลังปิดรายได้และค่าใช้จ่ายจะเป็น 0
 - ต้องมีบัญชีที่มี role `retained_earnings`
+
+## สำรองข้อมูล
+
+ใส่โฟลเดอร์ใน `BACKUP_DIR` ของ `.env` ก่อน ควรอยู่บนดิสก์อีกลูกที่เข้ารหัสด้วย macOS เพราะไฟล์ backup ไม่ได้เข้ารหัสในตัว
+
+```bash
+npm run backup
+npm run restore-check
+```
+
+- `restore-check` กู้คืนลงฐานข้อมูลชั่วคราว แล้วเทียบทุกรายการกับบัญชีจริง
+- ไม่ลบ backup เก่าให้ และถ้าไม่ได้เสียบดิสก์จะแจ้ง error ไม่บันทึกที่อื่นแทน
+
+**ตั้งเวลาทุกวัน 20:00 น. ตามเวลาของเครื่อง (macOS)** ทำครั้งเดียวจากโฟลเดอร์โปรเจกต์ ถ้าย้ายโปรเจกต์หรือเปลี่ยนรุ่น Node ต้องทำใหม่
+
+```sh
+npm run -s backup -- schedule > ~/Library/LaunchAgents/accounting-prototype.backup.plist
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/accounting-prototype.backup.plist
+launchctl kickstart gui/$(id -u)/accounting-prototype.backup
+```
+
+บรรทัดสุดท้ายสั่งรันทันทีเพื่อทดสอบ แล้วดูผลใน `~/Library/Logs/accounting-prototype.backup.log`
+macOS อาจไม่ให้งานเบื้องหลังอ่านโฟลเดอร์ Desktop หรือดิสก์ภายนอก ถ้า log ขึ้น `Operation not permitted`
+ให้ย้ายโปรเจกต์ออกจาก Desktop หรือให้สิทธิ์ใน System Settings > Privacy & Security
+เครื่องและ Docker ต้องเปิดอยู่ ถ้างานล้มเหลวจะมีการแจ้งเตือนบนหน้าจอ
+ยกเลิกด้วย `launchctl bootout gui/$(id -u)/accounting-prototype.backup`
+
+**กู้คืนลงเครื่องใหม่** ฐานข้อมูลต้องว่าง คำสั่งไม่เขียนทับข้อมูลเดิม
+
+```sh
+docker compose up -d --wait
+npm run backup -- restore <ไฟล์ .dump>
+npm run db:migrate
+```
+
+ไฟล์ `.sha256` ต้องอยู่ข้างไฟล์ `.dump`
+
+## ก่อนใส่ข้อมูลจริง
+
+1. เปลี่ยนรหัสผ่านทั้งสองใน `.env` ก่อนสร้างฐานข้อมูลครั้งแรก รหัสใน `POSTGRES_PASSWORD` ต้องตรงกับ `OWNER_DATABASE_URL`
+2. เปิด FileVault และตั้ง backup รายวันให้ผ่านอย่างน้อยหนึ่งครั้ง
+3. อ่าน [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md) ว่าระบบกันอะไรไม่ได้
 
 ## ข้อมูล
 

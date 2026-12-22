@@ -77,7 +77,7 @@ Import **เอกสารต้นทาง** ให้ระบบลงบ�
 
 ## เฟส 7: พร้อมใช้และ portfolio
 - [ ] Login, สิทธิ์ผู้ใช้, audit log
-- [ ] Backup อัตโนมัติ และทดสอบ restore
+- [ ] Backup อัตโนมัติ และทดสอบ restore (คำสั่งเสร็จและซ้อม restore บน server ใหม่แล้ว เหลือติดตั้งตัวตั้งเวลาบนเครื่องจริง)
 - [ ] Demo ข้อมูลปลอม แยก DB และ credentials จากของที่บ้าน
 - [ ] README: ปัญหา, architecture, trade-offs, วิธีใช้ Claude Code
 
