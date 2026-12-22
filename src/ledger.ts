@@ -19,7 +19,7 @@ type LineRow = { accountId: number; debit: string; credit: string };
 const ZERO = parseMoney("0");
 
 /** PostgreSQL also accepts forms such as 1/2/2026, whose meaning depends on its settings. */
-function assertDate(value: string) {
+export function assertDate(value: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) throw new Error(`Invalid date, expected YYYY-MM-DD: ${value}`);
 }
 
