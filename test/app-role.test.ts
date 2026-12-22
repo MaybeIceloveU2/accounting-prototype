@@ -97,6 +97,49 @@ describe("the role of the app", () => {
   });
 });
 
+describe("tables that hide the real ones", () => {
+  // PostgreSQL looks for temporary tables first, unless a function sets its own search path.
+  test("cannot make a closed period look open", async () => {
+    await importAccounts(app, fixture("accounts"), commit);
+    await openYear(app, "2025");
+    await closePeriod(app, "2025-01-01");
+    const client = await appPool.connect();
+    try {
+      await client.query("BEGIN; CREATE TEMP TABLE periods (month date, closed_at timestamptz); INSERT INTO pg_temp.periods VALUES ('2025-01-01', NULL)");
+      await expect(client.query("INSERT INTO public.journal_entries (entry_date, description, total) VALUES ('2025-01-15', 'x', 5)"))
+        .rejects.toThrow("is closed");
+    } finally {
+      await client.query("ROLLBACK");
+      client.release();
+    }
+  });
+
+  test("cannot make an unbalanced entry look balanced", async () => {
+    await importAccounts(app, fixture("accounts"), commit);
+    await openYear(app, "2025");
+    const client = await appPool.connect();
+    try {
+      await client.query(`BEGIN; CREATE TEMP TABLE journal_lines (LIKE public.journal_lines);
+        INSERT INTO public.journal_entries (entry_date, description, total) VALUES ('2025-01-15', 'x', 5);
+        INSERT INTO pg_temp.journal_lines SELECT max(id), 1, 1, 5, 0 FROM public.journal_entries;
+        INSERT INTO pg_temp.journal_lines SELECT max(id), 2, 2, 0, 5 FROM public.journal_entries`);
+      await expect(client.query("COMMIT")).rejects.toThrow();
+    } finally {
+      await client.query("ROLLBACK");
+      client.release();
+    }
+  });
+
+  test("every function of the ledger sets its search path, with temporary tables last", async () => {
+    const { rows } = await pool.query(`
+      SELECT p.proname FROM pg_proc p
+      WHERE p.pronamespace = 'public'::regnamespace
+        AND NOT EXISTS (SELECT FROM pg_depend d WHERE d.classid = 'pg_proc'::regclass AND d.objid = p.oid AND d.deptype = 'e')
+        AND NOT coalesce(p.proconfig, '{}') @> ARRAY['search_path=pg_catalog, public, pg_temp']`);
+    expect(rows).toEqual([]);
+  });
+});
+
 describe("the connection of the app", () => {
   const stopped = async (url: string) => {
     const previous = process.env.DATABASE_URL;
