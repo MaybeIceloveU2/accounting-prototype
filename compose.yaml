@@ -2,9 +2,8 @@ services:
   db:
     image: postgres:17.12
     environment:
-      # Local development only. Never reuse these values for real data.
       POSTGRES_USER: accounting
-      POSTGRES_PASSWORD: accounting_dev
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Copy .env.example to .env first}
       POSTGRES_DB: accounting
     ports:
       - "127.0.0.1:5433:5432"

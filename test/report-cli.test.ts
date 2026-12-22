@@ -5,14 +5,14 @@ import { afterAll, beforeAll, expect, test } from "vitest";
 import { importDocuments } from "../src/import/documents";
 import { importAccounts, openYear } from "../src/import/setup";
 import { pool, resetDatabase } from "./db";
-import { testDatabaseUrl } from "./test-database-url";
+import { appDatabaseUrl } from "./test-database-url";
 
 const db = drizzle(pool);
 const fixture = (name: string) => readFileSync(`test/fixtures/${name}.csv`);
 
 function run(...args: string[]) {
   const { status, stdout, stderr } = spawnSync(process.execPath, ["src/report/cli.ts", ...args], {
-    encoding: "utf8", env: { ...process.env, DATABASE_URL: testDatabaseUrl() },
+    encoding: "utf8", env: { ...process.env, DATABASE_URL: appDatabaseUrl() },
   });
   return { status, stdout, stderr };
 }

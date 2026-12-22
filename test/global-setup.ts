@@ -1,7 +1,8 @@
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import pg from "pg";
-import { testDatabaseUrl } from "./test-database-url";
+import { setAppPassword } from "../src/db/app-role";
+import { appDatabaseUrl, testDatabaseUrl } from "./test-database-url";
 
 export async function setup() {
   const url = new URL(testDatabaseUrl());
@@ -23,4 +24,5 @@ export async function setup() {
   } finally {
     await pool.end();
   }
+  await setAppPassword(testDatabaseUrl(), appDatabaseUrl());
 }
