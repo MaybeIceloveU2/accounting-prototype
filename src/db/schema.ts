@@ -1,16 +1,16 @@
 import { sql } from "drizzle-orm";
 import {
-  bigint, check, date, foreignKey, index, integer, numeric, pgEnum, pgTable, primaryKey, smallint, text, timestamp,
+  bigint, boolean, check, date, foreignKey, index, integer, numeric, pgEnum, pgTable, primaryKey, smallint, text, timestamp,
   unique, uniqueIndex, type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 
-// Rules that need triggers are in the custom migrations, drizzle/0002 to 0004, 0006 and 0009.
+// Rules that need triggers are in the custom migrations, drizzle/0002 to 0004, 0006, 0009 and 0012.
 
 export const accountType = pgEnum("account_type", ["asset", "liability", "equity", "revenue", "expense"]);
 
 export const controlRole = pgEnum("control_role", [
   "receivable", "payable", "output_vat", "input_vat", "withheld_by_customers", "withheld_from_vendors",
-  "opening_balance",
+  "opening_balance", "retained_earnings",
 ]);
 
 export const documentKind = pgEnum("document_kind", ["invoice", "credit_note", "expense", "receipt", "payment"]);
@@ -39,13 +39,19 @@ export const journalEntries = pgTable("journal_entries", {
     .generatedAlwaysAs(sql`date_trunc('month', entry_date::timestamp)::date`)
     .references(() => periods.month),
   description: text().notNull(),
+  /** The number of a general journal entry. Entries of documents have none, because the document has it. */
+  reference: text().unique(),
   total: numeric({ precision: 18, scale: 2 }).notNull(),
   reversesEntryId: bigint("reverses_entry_id", { mode: "bigint" }).unique().references((): AnyPgColumn => journalEntries.id),
+  /** Moves the revenue and expenses of a year to retained earnings. The income statement leaves it out. */
+  closing: boolean().notNull().default(false),
   postedAt: timestamp("posted_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
   check("journal_entries_total_positive", sql`${t.total} > 0 and ${t.total} <> 'NaN'`),
   // Lets a document prove that its total equals the total of its entry.
   unique("journal_entries_id_total_unique").on(t.id, t.total),
+  check("journal_entries_closing_date", sql`not ${t.closing} or (extract(month from ${t.entryDate}) = 12 and extract(day from ${t.entryDate}) = 31)`),
+  uniqueIndex("journal_entries_closing_unique").on(t.entryDate).where(sql`closing`),
 ]);
 
 export const journalLines = pgTable("journal_lines", {

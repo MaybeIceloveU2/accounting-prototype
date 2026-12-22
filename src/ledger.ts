@@ -1,5 +1,5 @@
 import type { Decimal } from "decimal.js";
-import { asc, eq, lte, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, lte, sql } from "drizzle-orm";
 import type { NodePgQueryResultHKT } from "drizzle-orm/node-postgres";
 import type { PgDatabase } from "drizzle-orm/pg-core";
 import { accounts, journalEntries, journalLines, periods } from "./db/schema.ts";
@@ -35,7 +35,7 @@ async function insertEntry(db: Db, entry: EntryRow, lines: LineRow[]): Promise<b
 
 export async function postEntry(
   db: Db,
-  { entryDate, description, lines }: { entryDate: string; description: string; lines: Line[] },
+  { lines, ...entry }: { entryDate: string; description: string; reference?: string; closing?: true; lines: Line[] },
 ): Promise<bigint> {
   const debit = formatMoney(lines.reduce((sum, line) => sum.plus(line.debit ?? ZERO), ZERO));
   const credit = formatMoney(lines.reduce((sum, line) => sum.plus(line.credit ?? ZERO), ZERO));
@@ -43,7 +43,7 @@ export async function postEntry(
 
   return insertEntry(
     db,
-    { entryDate, description, total: debit },
+    { ...entry, total: debit },
     lines.map((line) => ({
       accountId: line.accountId,
       debit: formatMoney(line.debit ?? ZERO),
@@ -76,6 +76,47 @@ export async function closePeriod(db: Db, month: string): Promise<void> {
   assertDate(month);
   const closed = await db.update(periods).set({ closedAt: sql`now()` }).where(eq(periods.month, month)).returning();
   if (closed.length === 0) throw new Error(`Period ${month} does not exist`);
+}
+
+/**
+ * Closes December, after moving the revenue and expenses of the year to retained earnings.
+ * Returns the closing entry, or undefined when there was nothing to move.
+ */
+export async function closeYear(db: Db, year: string): Promise<bigint | undefined> {
+  const [december, lastDay] = [`${year}-12-01`, `${year}-12-31`];
+  assertDate(lastDay);
+  return db.transaction(async (tx) => {
+    // Waits for entries that are being posted, and stops new ones until the month is closed.
+    const [period] = await tx.select().from(periods).where(eq(periods.month, december)).for("update");
+    if (!period) throw new Error(`Period ${december} does not exist`);
+
+    const net = sql<string>`sum(${journalLines.debit} - ${journalLines.credit})`;
+    const open = await tx
+      .select({ accountId: accounts.id, net })
+      .from(journalLines)
+      .innerJoin(journalEntries, eq(journalEntries.id, journalLines.entryId))
+      .innerJoin(accounts, eq(accounts.id, journalLines.accountId))
+      .where(and(lte(journalEntries.entryDate, lastDay), inArray(accounts.type, ["revenue", "expense"])))
+      .groupBy(accounts.id)
+      .having(sql`${net} <> 0`)
+      .orderBy(asc(accounts.code));
+
+    let entryId: bigint | undefined;
+    if (open.length > 0) {
+      const [retained] = await tx.select().from(accounts).where(eq(accounts.role, "retained_earnings"));
+      if (!retained) throw new Error("No account has the role retained_earnings");
+      const balances = open.map((row) => ({ accountId: row.accountId, net: parseMoney(row.net) }));
+      const loss = balances.reduce((sum, { net }) => sum.plus(net), ZERO);
+      const moves = [...balances, { accountId: retained.id, net: loss.negated() }].filter(({ net }) => !net.isZero());
+      entryId = await postEntry(tx, {
+        entryDate: lastDay, description: `closing of ${year}`, reference: `CLOSE-${year}`, closing: true,
+        lines: moves.map(({ accountId, net }) =>
+          net.isPositive() ? { accountId, credit: net } : { accountId, debit: net.negated() }),
+      });
+    }
+    await closePeriod(tx, december);
+    return entryId;
+  });
 }
 
 /** Net balance of every account with movement up to and including `asOf`, ordered by code. */

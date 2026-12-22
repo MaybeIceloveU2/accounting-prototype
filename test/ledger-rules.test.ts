@@ -12,11 +12,11 @@ const G1_LINES: Line[] = [
 
 async function insertEntry(
   client: pg.PoolClient,
-  { date = "2026-01-15", total = "10700", reverses = null as string | null, lines = G1_LINES } = {},
+  { date = "2026-01-15", total = "10700", reverses = null as string | null, reference = null as string | null, lines = G1_LINES } = {},
 ): Promise<string> {
   const { rows } = await client.query(
-    "INSERT INTO journal_entries (entry_date, description, total, reverses_entry_id) VALUES ($1, 'test', $2, $3) RETURNING id",
-    [date, total, reverses],
+    "INSERT INTO journal_entries (entry_date, description, total, reverses_entry_id, reference) VALUES ($1, 'test', $2, $3, $4) RETURNING id",
+    [date, total, reverses, reference],
   );
   for (const [index, [account, debit, credit]] of lines.entries()) {
     await client.query("INSERT INTO journal_lines VALUES ($1, $2, $3, $4, $5)", [
@@ -215,4 +215,10 @@ test("rejects a period that does not start on the first day", async () => {
   await expect(pool.query("INSERT INTO periods (month) VALUES ('2026-04-02')")).rejects.toMatchObject({
     constraint: "periods_month_is_first_day",
   });
+});
+
+test("rejects a second entry with the same reference", async () => {
+  await post({ reference: "JV-1" });
+  await expect(post({ reference: "JV-1" })).rejects.toMatchObject({ constraint: "journal_entries_reference_unique" });
+  await expect(post()).resolves.toBeDefined();
 });

@@ -6,7 +6,7 @@ import { formatMoney, parseMoney } from "../money.ts";
 import type { ControlRole } from "../posting.ts";
 import { saveDocuments } from "./documents.ts";
 import {
-  parseAmount, parseDate, parseDocuments, parseTable, requireValue, type ImportDocument, type ImportError,
+  parseAmount, parseDocuments, parseTable, parseYear, requireValue, type ImportDocument, type ImportError,
 } from "./parse.ts";
 import { allOrNothing, explain } from "./run.ts";
 
@@ -61,8 +61,7 @@ const openMonths = (db: Db, first: string, count: number) =>
 
 /** Opens the twelve months of a year, written in the Buddhist or the common era. */
 export async function openYear(db: Db, year: string): Promise<void> {
-  if (!/^\d{4}$/.test(year)) throw new Error(`Invalid year: ${year}`);
-  await openMonths(db, parseDate(`${year}-01-01`), 12);
+  await openMonths(db, `${parseYear(year)}-01-01`, 12);
 }
 
 export type OpeningError = ImportError & { file: "balances" | "documents" };

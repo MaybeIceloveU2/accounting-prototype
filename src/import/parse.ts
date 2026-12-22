@@ -69,10 +69,31 @@ export function parseDate(value: string): string {
   return date.toISOString().slice(0, 10);
 }
 
+/** A year of the common era. Accepts the Buddhist or the common era. */
+export function parseYear(value: string): string {
+  if (!/^\d{4}$/.test(value)) throw new Error(`Invalid year: ${value}`);
+  return parseDate(`${value}-01-01`).slice(0, 4);
+}
+
+/** The last day of a month, written as YYYY-MM in the Buddhist or the common era. */
+export function lastDayOf(month: string): string {
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new Error(`Invalid month: ${month}`);
+  const [year, number] = parseDate(`${month}-01`).split("-").map(Number);
+  return new Date(Date.UTC(year!, number!, 0)).toISOString().slice(0, 10);
+}
+
 /** Accepts 1234.5 and 1,234.50. Signs are refused, because the kind of document gives the direction. */
 export function parseAmount(value: string): Decimal {
   if (!/^(\d+|\d{1,3}(,\d{3})+)(\.\d{1,2})?$/.test(value)) throw new Error(`Invalid amount: ${value}`);
   return parseMoney(value.replaceAll(",", ""));
+}
+
+/** The debit minus the credit. Some programs print 0.00 on the side that is not used. */
+export function parseNet({ debit, credit }: { debit: string; credit: string }): Decimal {
+  if (!debit && !credit) throw new Error("Enter a debit or a credit");
+  const [debited, credited] = [parseAmount(debit || "0"), parseAmount(credit || "0")];
+  if (!debited.isZero() && !credited.isZero()) throw new Error("Enter a debit or a credit, not both");
+  return debited.minus(credited);
 }
 
 export function requireValue<Column extends string>(values: Record<Column, string>, column: Column): string {

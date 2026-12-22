@@ -3,6 +3,7 @@ import { parseArgs } from "node:util";
 import { fail, withDatabase } from "../command.ts";
 import type { Db } from "../ledger.ts";
 import { importDocuments } from "./documents.ts";
+import { importJournal } from "./journal.ts";
 import { parseDate, type ImportError } from "./parse.ts";
 import { allOrNothing } from "./run.ts";
 import { importAccounts, importOpening, openYear } from "./setup.ts";
@@ -12,6 +13,7 @@ const USAGE = `Usage: npm run import -- <command> [--commit]
   opening <date> <balances> <documents>   opening balances and open documents
   year <year>                             twelve accounting periods
   documents <file>                        source documents
+  journal <file>                          entries without a document, such as salaries
 Without --commit this is a preview, and nothing is saved.`;
 
 type Outcome = {
@@ -33,6 +35,13 @@ const COMMANDS: Record<string, Command> = {
     args: 1,
     run: async (db, [path], options) => {
       const result = await importDocuments(db, readFileSync(path!), options);
+      return { ...result, errors: inFile(path!, result.errors) };
+    },
+  },
+  journal: {
+    args: 1,
+    run: async (db, [path], options) => {
+      const result = await importJournal(db, readFileSync(path!), options);
       return { ...result, errors: inFile(path!, result.errors) };
     },
   },
