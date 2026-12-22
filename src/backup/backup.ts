@@ -1,8 +1,9 @@
 import { spawn } from "node:child_process";
 import { createHmac } from "node:crypto";
 import { createReadStream } from "node:fs";
-import { open, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
-import { isAbsolute, join } from "node:path";
+import { copyFile, mkdtemp, open, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { basename, isAbsolute, join } from "node:path";
 import pg from "pg";
 import { APP_ROLE } from "../db/app-role.ts";
 
@@ -28,7 +29,6 @@ async function runTool(args: string[], files: { input?: string; output?: string 
     child.stderr!.setEncoding("utf8").on("data", (text: string) => { problem += text; });
     const code = await new Promise<number | null>((resolve, reject) => { child.on("error", reject).on("close", resolve); });
     if (code !== 0) throw new Error(`${args[0]} failed: ${problem.trim() || `exit code ${code}`}`);
-    if (files.output) await file.sync();
   } finally {
     await file.close();
   }
@@ -46,14 +46,28 @@ async function withClient<T>(url: string, work: (client: pg.Client) => Promise<T
 
 /**
  * Restoring runs what is in the file as the owner of the database, and the disk can be somewhere else
- * for a while. A checksum could be replaced together with the file, but this needs the key.
+ * for a while. A checksum could be replaced together with the file, but this needs the key. The name is
+ * included, so an old backup cannot pass for a new one.
  */
-async function signatureOf(path: string, key: string): Promise<string> {
+async function signatureOf(path: string, name: string, key: string): Promise<string> {
   if (key.length < 32) throw new Error("BACKUP_KEY must have at least 32 characters");
-  const hash = createHmac("sha256", key);
+  const hash = createHmac("sha256", key).update(`${name}\0`);
   // Not with pipeline(), which already takes the digest of an Hmac, so a second one is wrong.
   for await (const chunk of createReadStream(path)) hash.update(chunk);
   return hash.digest("hex");
+}
+
+/**
+ * Lends a folder on this computer that no other user can open. Files are signed, verified and restored
+ * there, because somebody could change them on the backup disk between two steps.
+ */
+async function withPrivateFolder<T>(work: (folder: string) => Promise<T>): Promise<T> {
+  const folder = await mkdtemp(join(tmpdir(), "accounting-private-"));
+  try {
+    return await work(folder);
+  } finally {
+    await rm(folder, { recursive: true, force: true });
+  }
 }
 
 /** Saves the whole database as one file in `folder`, and returns its path. */
@@ -62,29 +76,40 @@ export async function createBackup(ownerUrl: string, folder: string, key: string
   // The folder is never created, because then a missing disk would look like a working backup.
   if (!(await stat(folder).catch(() => undefined))?.isDirectory()) throw new Error(`There is no folder ${folder}. Is the disk connected?`);
 
-  const file = join(folder, `accounting-${new Date().toISOString().replaceAll(/[-:.]/g, "")}.dump`);
+  const fileName = `accounting-${new Date().toISOString().replaceAll(/[-:.]/g, "")}.dump`;
+  const file = join(folder, fileName);
   const partial = `${file}.partial`;
   const { user, name } = databaseOf(ownerUrl);
-  try {
-    await runTool(["pg_dump", "--format=custom", `--username=${user}`, name], { output: partial });
-    await writeFile(`${file}.hmac`, await signatureOf(partial, key), { mode: 0o600 });
-    // Last, so a file with the final name is always complete.
-    await rename(partial, file);
-  } catch (error) {
-    await rm(partial, { force: true });
-    throw error;
-  }
+  await withPrivateFolder(async (local) => {
+    const dump = join(local, fileName);
+    await runTool(["pg_dump", "--format=custom", `--username=${user}`, name], { output: dump });
+    const signature = await signatureOf(dump, fileName, key);
+    try {
+      await writeFile(partial, createReadStream(dump), { flag: "wx", mode: 0o600, flush: true });
+      await writeFile(`${file}.hmac`, signature, { flag: "wx", mode: 0o600, flush: true });
+      // Last, so a file with the final name is always complete.
+      await rename(partial, file);
+    } catch (error) {
+      await rm(partial, { force: true });
+      throw error;
+    }
+  });
   return file;
 }
 
-async function assertOurs(file: string, key: string): Promise<void> {
-  const signature = await readFile(`${file}.hmac`, "utf8").catch(() => { throw new Error(`${file} has no signature`); });
-  if (signature !== (await signatureOf(file, key))) throw new Error(`${file} does not match its signature, so it is damaged or was made with another key`);
-}
+/** Copies a backup from its disk, and does the work with the copy when this key signed it. */
+const withVerifiedCopy = <T>(file: string, key: string, work: (copy: string) => Promise<T>): Promise<T> =>
+  withPrivateFolder(async (local) => {
+    const signature = await readFile(`${file}.hmac`, "utf8").catch(() => { throw new Error(`${file} has no signature`); });
+    const copy = join(local, basename(file));
+    await copyFile(file, copy);
+    if (signature !== (await signatureOf(copy, basename(file), key))) {
+      throw new Error(`${file} does not match its signature, so it is damaged, renamed or made with another key`);
+    }
+    return work(copy);
+  });
 
-/** Restores a backup into an empty database. All of it is restored, or nothing. */
-export async function restoreBackup(file: string, ownerUrl: string, key: string): Promise<void> {
-  await assertOurs(file, key);
+async function restoreInto(ownerUrl: string, verifiedCopy: string): Promise<void> {
   const { user, name } = databaseOf(ownerUrl);
   await withClient(ownerUrl, async (client) => {
     const { rows } = await client.query("SELECT FROM pg_class WHERE relnamespace = 'public'::regnamespace LIMIT 1");
@@ -93,8 +118,12 @@ export async function restoreBackup(file: string, ownerUrl: string, key: string)
     const role = await client.query("SELECT FROM pg_roles WHERE rolname = $1", [APP_ROLE]);
     if (role.rowCount === 0) await client.query(`CREATE ROLE ${APP_ROLE} NOLOGIN`);
   });
-  await runTool(["pg_restore", "--single-transaction", `--username=${user}`, `--dbname=${name}`], { input: file });
+  await runTool(["pg_restore", "--single-transaction", `--username=${user}`, `--dbname=${name}`], { input: verifiedCopy });
 }
+
+/** Restores a backup into an empty database. All of it is restored, or nothing. */
+export const restoreBackup = (file: string, ownerUrl: string, key: string): Promise<void> =>
+  withVerifiedCopy(file, key, (copy) => restoreInto(ownerUrl, copy));
 
 /** Posted entries and documents never change, so a backup must have the same ones as the ledger. */
 async function ledgerUpTo(client: pg.Client, lastId: string) {
@@ -115,17 +144,16 @@ const lastEntry = async (client: pg.Client) =>
 
 /** Proves that a backup works: restores it into a temporary database and compares it with the ledger. */
 export async function checkBackup(file: string, ownerUrl: string, key: string): Promise<{ entries: number; newer: number }> {
-  await assertOurs(file, key);
   const temporary = new URL(ownerUrl);
   temporary.pathname += "_restore_check";
   const name = pg.escapeIdentifier(databaseOf(temporary.href).name);
 
-  return withClient(ownerUrl, async (ledger) => {
+  return withVerifiedCopy(file, key, (copy) => withClient(ownerUrl, async (ledger) => {
     // One can be left over when an earlier check was interrupted.
     await ledger.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
     await ledger.query(`CREATE DATABASE ${name}`);
     try {
-      await restoreBackup(file, temporary.href, key);
+      await restoreInto(temporary.href, copy);
       const { last, restored } = await withClient(temporary.href, async (client) => {
         const id = await lastEntry(client);
         return { last: id, restored: await ledgerUpTo(client, id) };
@@ -137,5 +165,5 @@ export async function checkBackup(file: string, ownerUrl: string, key: string): 
     } finally {
       await ledger.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
     }
-  });
+  }));
 }

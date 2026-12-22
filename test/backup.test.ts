@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { createHmac } from "node:crypto";
 import { mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { drizzle } from "drizzle-orm/node-postgres";
 import pg from "pg";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "vitest";
@@ -44,7 +44,7 @@ describe("creating a backup", () => {
     const file = await createBackup(owner, folder, KEY);
     expect(readdirSync(folder).toSorted()).toEqual([file, `${file}.hmac`].map((path) => path.slice(folder.length + 1)));
     expect(statSync(file).mode & 0o777).toBe(0o600);
-    expect(readFileSync(`${file}.hmac`, "utf8")).toBe(createHmac("sha256", KEY).update(readFileSync(file)).digest("hex"));
+    expect(readFileSync(`${file}.hmac`, "utf8")).toBe(createHmac("sha256", KEY).update(`${basename(file)}\0`).update(readFileSync(file)).digest("hex"));
   });
 
   test("refuses a folder that does not exist, such as a disk that is not connected", async () => {
@@ -107,6 +107,22 @@ test("refuses a backup that was made without the key, before anything in it runs
   const file = await createBackup(owner, folder, "somebody else, who can write to the disk");
   await expect(checkBackup(file, owner, KEY)).rejects.toThrow("does not match its signature");
   await expect(restoreBackup(file, emptyUrl, KEY)).rejects.toThrow("does not match its signature");
+});
+
+test("refuses an old backup under a new name, which would look like the last one", async () => {
+  const file = await createBackup(owner, folder, KEY);
+  const renamed = join(folder, "accounting-29990101T000000000Z.dump");
+  renameSync(file, renamed);
+  renameSync(`${file}.hmac`, `${renamed}.hmac`);
+  await expect(checkBackup(renamed, owner, KEY)).rejects.toThrow("does not match its signature");
+});
+
+test("leaves no copy of the ledger in the temporary folder", async () => {
+  const copies = () => readdirSync(tmpdir()).filter((name) => name.startsWith("accounting-private-"));
+  const file = await createBackup(owner, folder, KEY);
+  await checkBackup(file, owner, KEY);
+  await expect(checkBackup(file, owner, `${KEY}!`)).rejects.toThrow("signature");
+  expect(copies()).toEqual([]);
 });
 
 test("refuses a key that is easy to guess", async () => {
