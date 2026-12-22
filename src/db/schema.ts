@@ -39,6 +39,8 @@ export const journalEntries = pgTable("journal_entries", {
     .generatedAlwaysAs(sql`date_trunc('month', entry_date::timestamp)::date`)
     .references(() => periods.month),
   description: text().notNull(),
+  /** The number of a general journal entry. Entries of documents have none, because the document has it. */
+  reference: text().unique(),
   total: numeric({ precision: 18, scale: 2 }).notNull(),
   reversesEntryId: bigint("reverses_entry_id", { mode: "bigint" }).unique().references((): AnyPgColumn => journalEntries.id),
   postedAt: timestamp("posted_at", { withTimezone: true }).notNull().defaultNow(),

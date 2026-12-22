@@ -75,6 +75,14 @@ export function parseAmount(value: string): Decimal {
   return parseMoney(value.replaceAll(",", ""));
 }
 
+/** The debit minus the credit. Some programs print 0.00 on the side that is not used. */
+export function parseNet({ debit, credit }: { debit: string; credit: string }): Decimal {
+  if (!debit && !credit) throw new Error("Enter a debit or a credit");
+  const [debited, credited] = [parseAmount(debit || "0"), parseAmount(credit || "0")];
+  if (!debited.isZero() && !credited.isZero()) throw new Error("Enter a debit or a credit, not both");
+  return debited.minus(credited);
+}
+
 export function requireValue<Column extends string>(values: Record<Column, string>, column: Column): string {
   if (!values[column]) throw new Error(`Missing ${column}`);
   return values[column];

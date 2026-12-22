@@ -71,6 +71,13 @@
       "when": 1797967071876,
       "tag": "0009_reconciliation_notes_immutable",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797979562634,
+      "tag": "0010_journal_reference",
+      "breakpoints": true
     }
   ]
 }

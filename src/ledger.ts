@@ -35,7 +35,7 @@ async function insertEntry(db: Db, entry: EntryRow, lines: LineRow[]): Promise<b
 
 export async function postEntry(
   db: Db,
-  { entryDate, description, lines }: { entryDate: string; description: string; lines: Line[] },
+  { lines, ...entry }: { entryDate: string; description: string; reference?: string; lines: Line[] },
 ): Promise<bigint> {
   const debit = formatMoney(lines.reduce((sum, line) => sum.plus(line.debit ?? ZERO), ZERO));
   const credit = formatMoney(lines.reduce((sum, line) => sum.plus(line.credit ?? ZERO), ZERO));
@@ -43,7 +43,7 @@ export async function postEntry(
 
   return insertEntry(
     db,
-    { entryDate, description, total: debit },
+    { ...entry, total: debit },
     lines.map((line) => ({
       accountId: line.accountId,
       debit: formatMoney(line.debit ?? ZERO),
