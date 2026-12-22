@@ -18,9 +18,9 @@
 **จบเมื่อ:** นักบัญชียืนยันเคสหลัก และรู้ชื่อคอลัมน์ในไฟล์ export (เฟส 1–2 เริ่มก่อนได้)
 
 ## เฟส 1: โครงโปรเจกต์
-- [ ] Next.js + TypeScript strict, PostgreSQL ผ่าน Docker Compose
-- [ ] Drizzle migrations, Vitest ที่ทดสอบกับ PostgreSQL จริง
-- [ ] Lint, typecheck, GitHub Actions, `.env.example`, README
+- [x] Next.js + TypeScript strict, PostgreSQL ผ่าน Docker Compose
+- [x] Drizzle migrations, Vitest ที่ทดสอบกับ PostgreSQL จริง
+- [ ] Lint, typecheck, GitHub Actions, `.env.example`, README (เขียนครบแล้ว รอ CI ผ่านบน GitHub)
 
 **จบเมื่อ:** clone ใหม่แล้วรันตาม README ได้ และ CI ผ่าน
 
