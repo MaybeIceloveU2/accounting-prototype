@@ -1,0 +1,21 @@
+services:
+  db:
+    image: postgres:17.12
+    environment:
+      # Local development only. Never reuse these values for real data.
+      POSTGRES_USER: accounting
+      POSTGRES_PASSWORD: accounting_dev
+      POSTGRES_DB: accounting
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      # TCP, because the image's init phase only listens on the unix socket.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "accounting", "-d", "accounting"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  db-data:
