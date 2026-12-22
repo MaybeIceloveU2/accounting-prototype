@@ -1,0 +1,1 @@
+ALTER TYPE "public"."control_role" ADD VALUE 'opening_balance';

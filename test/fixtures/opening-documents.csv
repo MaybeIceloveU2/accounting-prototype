@@ -1,0 +1,3 @@
+kind,number,date,partner_code,partner_name,account_code,amount
+invoice,INV-OLD-1,03/11/2568,C001,บริษัท ตัวอย่าง ก จำกัด,3900,"10,700.00"
+expense,B-OLD-1,04/11/2568,V001,ร้าน ตัวอย่าง ข,3900,"2,140.00"

@@ -1,6 +1,6 @@
 import type { Decimal } from "decimal.js";
-import type { controlRole, documentKind } from "./db/schema";
-import type { Line } from "./ledger";
+import type { controlRole, documentKind } from "./db/schema.ts";
+import type { Line } from "./ledger.ts";
 
 export type DocumentKind = (typeof documentKind.enumValues)[number];
 export type ControlRole = (typeof controlRole.enumValues)[number];

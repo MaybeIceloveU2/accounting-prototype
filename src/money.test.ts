@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { formatMoney, parseMoney, roundMoney } from "./money";
+import { formatMoney, parseMoney, roundMoney } from "./money.ts";
 
 test.each(["0", "0.01", "10700", "-5.5", "9999999999999999.99"])("parses %s exactly", (value) => {
   expect(parseMoney(value).equals(value)).toBe(true);

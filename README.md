@@ -1,7 +1,7 @@
 # ระบบบัญชีต้นแบบ
 
 ระบบบัญชีคู่สำหรับบริษัท B2B ขนาดเล็กในไทย ใช้รันคู่กับโปรแกรมบัญชีเดิม ไม่ได้ใช้แทน
-แผนงานอยู่ที่ [docs/PLAN.md](docs/PLAN.md) ตอนนี้มี ledger core (post, กลับรายการ, ปิดงวด, งบทดลอง) และเอกสารต้นทางที่ลงบัญชีเองพร้อมยอดคงค้าง ยังไม่มีหน้าจอ
+แผนงานอยู่ที่ [docs/PLAN.md](docs/PLAN.md) ตอนนี้มี ledger core (post, กลับรายการ, ปิดงวด, งบทดลอง) เอกสารต้นทางที่ลงบัญชีเองพร้อมยอดคงค้าง และการนำเข้าจากไฟล์ CSV ยังไม่มีหน้าจอ
 
 ## สิ่งที่ต้องมี
 
@@ -33,12 +33,32 @@ PostgreSQL ของโปรเจกต์ใช้พอร์ต `5433` เ�
 | `npm run lint` | ตรวจด้วย ESLint |
 | `npm run typecheck` | ตรวจ type |
 | `npm test` | รัน test กับ PostgreSQL จริง |
+| `npm run import -- <คำสั่ง>` | นำเข้าไฟล์ CSV ดูหัวข้อถัดไป |
 | `npm run db:generate` | สร้าง migration จาก `src/db/schema.ts` |
 | `npm run db:migrate` | รัน migration ที่ยังไม่ได้รัน |
 | `docker compose down` | ปิดฐานข้อมูล ข้อมูลยังอยู่ |
 
 `npm test` จะลบและสร้างฐานข้อมูลใน `TEST_DATABASE_URL` ใหม่ทุกครั้ง
 ชื่อฐานข้อมูลต้องลงท้ายด้วย `_test` ไม่อย่างนั้น test จะไม่รัน
+
+## นำเข้าข้อมูล
+
+ทุกคำสั่งเป็น preview บันทึกจริงเมื่อใส่ `--commit` เท่านั้น ถ้ามี error แม้แต่แถวเดียวจะไม่บันทึกอะไรเลย
+รันตามลำดับนี้
+
+```bash
+npm run import -- accounts test/fixtures/accounts.csv --commit
+npm run import -- opening 31/12/2568 test/fixtures/opening-balances.csv test/fixtures/opening-documents.csv --commit
+npm run import -- year 2569 --commit
+npm run import -- documents test/fixtures/documents.csv --commit
+```
+
+- ไฟล์ใน `test/fixtures` เป็นข้อมูลสมมติและเป็นตัวอย่างรูปแบบคอลัมน์
+- วันที่ใช้ `วว/ดด/ปปปป` หรือ `ปปปป-ดด-วว` เป็น พ.ศ. หรือ ค.ศ. ก็ได้ ไฟล์เป็น UTF-8 หรือ Windows-874
+- ใบรับเงิน ใบจ่ายเงิน หรือใบลดหนี้ที่ตัดหลายใบ ใช้หนึ่งแถวต่อหนึ่งใบที่ตัด
+- `opening` ทำได้ครั้งเดียวก่อนมีรายการอื่น ยอดยกมาใส่ลูกหนี้และเจ้าหนี้ตามงบทดลองเดิม
+  ส่วนเอกสารค้างใช้รหัสบัญชีที่มี role `opening_balance` และใส่ยอดค้างรวม VAT ในช่อง `amount`
+- ยังไม่มีตัวแปลงจากไฟล์ของโปรแกรมบัญชีเดิม
 
 ## ข้อมูล
 

@@ -14,9 +14,11 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "db:generate": "drizzle-kit generate",
+    "import": "node --env-file-if-exists=.env src/import/cli.ts",
     "db:migrate": "drizzle-kit migrate"
   },
   "dependencies": {
+    "csv-parse": "7.0.3",
     "decimal.js": "10.6.0",
     "drizzle-orm": "0.45.4",
     "next": "16.5.3",

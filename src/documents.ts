@@ -1,9 +1,9 @@
 import type { Decimal } from "decimal.js";
 import { eq, isNotNull, sql } from "drizzle-orm";
-import { accounts, documents, settlements } from "./db/schema";
-import { assertDate, postEntry, reverseEntry, type Db } from "./ledger";
-import { formatMoney, parseMoney } from "./money";
-import { postingLines, type Controls, type DocumentKind } from "./posting";
+import { accounts, documents, settlements } from "./db/schema.ts";
+import { assertDate, postEntry, reverseEntry, type Db } from "./ledger.ts";
+import { formatMoney, parseMoney } from "./money.ts";
+import { postingLines, type Controls, type DocumentKind } from "./posting.ts";
 
 export type NewDocument = {
   kind: DocumentKind;
