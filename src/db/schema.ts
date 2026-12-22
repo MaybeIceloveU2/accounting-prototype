@@ -4,7 +4,7 @@ import {
   unique, uniqueIndex, type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 
-// Rules that need triggers are in the custom migrations, drizzle/0002 to 0004, 0006, 0009 and 0012.
+// Rules that need triggers are in the custom migrations, drizzle/0002 to 0004, 0006, 0009, 0012 and 0014.
 
 export const accountType = pgEnum("account_type", ["asset", "liability", "equity", "revenue", "expense"]);
 
@@ -16,6 +16,8 @@ export const controlRole = pgEnum("control_role", [
 export const documentKind = pgEnum("document_kind", ["invoice", "credit_note", "expense", "receipt", "payment"]);
 
 export const differenceCause = pgEnum("difference_cause", ["our_error", "their_error", "timing", "method"]);
+
+export const taxKind = pgEnum("tax_kind", ["vat", "withholding"]);
 
 export const accounts = pgTable("accounts", {
   id: integer().primaryKey().generatedAlwaysAsIdentity(),
@@ -121,4 +123,20 @@ export const reconciliationNotes = pgTable("reconciliation_notes", {
 }, (t) => [
   check("reconciliation_notes_difference_not_zero", sql`${t.difference} <> 0 and ${t.difference} <> 'NaN'`),
   check("reconciliation_notes_note_not_blank", sql`${t.note} ~ '[^[:space:]]'`),
+]);
+
+/** Rates by law. Reports use them to check documents, and never to change an amount. */
+export const taxRates = pgTable("tax_rates", {
+  id: integer().primaryKey().generatedAlwaysAsIdentity(),
+  tax: taxKind().notNull(),
+  category: text().notNull(),
+  /** In percent. */
+  rate: numeric({ precision: 5, scale: 2 }).notNull(),
+  validFrom: date("valid_from", { mode: "string" }).notNull(),
+  /** The last day, or null while no end is known. */
+  validTo: date("valid_to", { mode: "string" }),
+  source: text().notNull(),
+}, (t) => [
+  check("tax_rates_rate", sql`${t.rate} > 0 and ${t.rate} <= 100`),
+  check("tax_rates_dates", sql`${t.validTo} >= ${t.validFrom}`),
 ]);
