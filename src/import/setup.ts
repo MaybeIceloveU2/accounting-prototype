@@ -1,14 +1,14 @@
 import type { Decimal } from "decimal.js";
 import { eq, sql } from "drizzle-orm";
-import { accounts, accountType, controlRole, journalEntries } from "../db/schema";
-import { postEntry, type Db, type Line } from "../ledger";
-import { formatMoney, parseMoney } from "../money";
-import type { ControlRole } from "../posting";
-import { saveDocuments } from "./documents";
+import { accounts, accountType, controlRole, journalEntries } from "../db/schema.ts";
+import { postEntry, type Db, type Line } from "../ledger.ts";
+import { formatMoney, parseMoney } from "../money.ts";
+import type { ControlRole } from "../posting.ts";
+import { saveDocuments } from "./documents.ts";
 import {
   parseAmount, parseDate, parseDocuments, parseTable, requireValue, type ImportDocument, type ImportError,
-} from "./parse";
-import { allOrNothing, explain } from "./run";
+} from "./parse.ts";
+import { allOrNothing, explain } from "./run.ts";
 
 type Account = typeof accounts.$inferSelect;
 

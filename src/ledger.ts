@@ -2,8 +2,8 @@ import type { Decimal } from "decimal.js";
 import { asc, eq, lte, sql } from "drizzle-orm";
 import type { NodePgQueryResultHKT } from "drizzle-orm/node-postgres";
 import type { PgDatabase } from "drizzle-orm/pg-core";
-import { accounts, journalEntries, journalLines, periods } from "./db/schema";
-import { formatMoney, parseMoney } from "./money";
+import { accounts, journalEntries, journalLines, periods } from "./db/schema.ts";
+import { formatMoney, parseMoney } from "./money.ts";
 
 /** A database or an open transaction, so a document and its entry can be saved together. */
 export type Db = PgDatabase<NodePgQueryResultHKT>;

@@ -1,5 +1,5 @@
 import { TransactionRollbackError } from "drizzle-orm";
-import type { Db } from "../ledger";
+import type { Db } from "../ledger.ts";
 
 /** Explains an error that the data caused. Anything else, such as a lost connection, is thrown again. */
 export function explain(error: unknown, entryDate?: string): string {

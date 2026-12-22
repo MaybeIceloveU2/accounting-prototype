@@ -1,8 +1,8 @@
 import { parse as parseCsv } from "csv-parse/sync";
 import type { Decimal } from "decimal.js";
-import { documentKind } from "../db/schema";
-import { parseMoney } from "../money";
-import type { DocumentKind } from "../posting";
+import { documentKind } from "../db/schema.ts";
+import { parseMoney } from "../money.ts";
+import type { DocumentKind } from "../posting.ts";
 
 export type ImportError = { line: number; message: string };
 export type Row<Column extends string> = { line: number; values: Record<Column, string> };

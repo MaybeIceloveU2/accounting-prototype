@@ -1,11 +1,11 @@
 import { and, desc, eq, sql } from "drizzle-orm";
-import { accounts, documents, journalEntries, partners, settlements } from "../db/schema";
-import { saveDocument } from "../documents";
-import type { Db } from "../ledger";
-import { formatMoney } from "../money";
-import type { DocumentKind } from "../posting";
-import { parseDocuments, type ImportDocument, type ImportError } from "./parse";
-import { allOrNothing, explain } from "./run";
+import { accounts, documents, journalEntries, partners, settlements } from "../db/schema.ts";
+import { saveDocument } from "../documents.ts";
+import type { Db } from "../ledger.ts";
+import { formatMoney } from "../money.ts";
+import type { DocumentKind } from "../posting.ts";
+import { parseDocuments, type ImportDocument, type ImportError } from "./parse.ts";
+import { allOrNothing, explain } from "./run.ts";
 
 export type ImportResult = {
   committed: boolean;
