@@ -1,0 +1,12 @@
+node_modules/
+.next/
+coverage/
+.DS_Store
+.env
+.env.*
+!.env.example
+/data/private/
+/backups/
+*.dump
+*.tsbuildinfo
+next-env.d.ts
