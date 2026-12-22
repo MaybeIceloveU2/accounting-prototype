@@ -5,22 +5,9 @@ import { accounts, journalEntries, journalLines } from "../src/db/schema";
 import { closePeriod, postEntry, reverseEntry, trialBalance, type Line } from "../src/ledger";
 import { parseMoney, roundMoney } from "../src/money";
 import { pool, resetDatabase } from "./db";
+import { CHART, type AccountName } from "./golden";
 
 const db = drizzle(pool);
-
-// Synthetic chart of accounts. Codes are made up; names follow docs/GOLDEN_CASES.md.
-const CHART = [
-  { code: "1000", name: "ธนาคาร", type: "asset" },
-  { code: "1100", name: "ลูกหนี้", type: "asset" },
-  { code: "1200", name: "ภาษีซื้อ", type: "asset" },
-  { code: "1300", name: "ภาษีถูกหัก ณ ที่จ่าย", type: "asset" },
-  { code: "2000", name: "เจ้าหนี้", type: "liability" },
-  { code: "2100", name: "ภาษีขาย", type: "liability" },
-  { code: "4000", name: "รายได้", type: "revenue" },
-  { code: "4100", name: "รับคืน/ส่วนลด", type: "revenue" },
-  { code: "5000", name: "ค่าใช้จ่าย", type: "expense" },
-] as const;
-type AccountName = (typeof CHART)[number]["name"];
 
 let accountIds: Map<string, number>;
 const id = (name: AccountName) => accountIds.get(name)!;
