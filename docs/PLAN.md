@@ -20,7 +20,7 @@
 ## เฟส 1: โครงโปรเจกต์
 - [x] Next.js + TypeScript strict, PostgreSQL ผ่าน Docker Compose
 - [x] Drizzle migrations, Vitest ที่ทดสอบกับ PostgreSQL จริง
-- [ ] Lint, typecheck, GitHub Actions, `.env.example`, README (เขียนครบแล้ว รอ CI ผ่านบน GitHub)
+- [x] Lint, typecheck, GitHub Actions, `.env.example`, README
 
 **จบเมื่อ:** clone ใหม่แล้วรันตาม README ได้ และ CI ผ่าน
 
