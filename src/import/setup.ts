@@ -6,17 +6,11 @@ import { formatMoney, parseMoney } from "../money.ts";
 import type { ControlRole } from "../posting.ts";
 import { saveDocuments } from "./documents.ts";
 import {
-  parseAmount, parseDocuments, parseTable, parseYear, requireValue, type ImportDocument, type ImportError,
+  oneOf, parseAmount, parseDocuments, parseTable, parseYear, requireValue, type ImportDocument, type ImportError,
 } from "./parse.ts";
 import { allOrNothing, explain } from "./run.ts";
 
 type Account = typeof accounts.$inferSelect;
-
-function oneOf<Value extends string>(values: readonly Value[], column: string, value: string): Value {
-  const found = values.find((candidate) => candidate === value);
-  if (!found) throw new Error(`Unknown ${column}: ${value}`);
-  return found;
-}
 
 /** Adds accounts. Ones that exist are skipped when they are the same, and are errors otherwise. */
 export async function importAccounts(db: Db, bytes: Uint8Array, { commit }: { commit: boolean }) {

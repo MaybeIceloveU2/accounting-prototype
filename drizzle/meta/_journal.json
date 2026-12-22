@@ -92,6 +92,20 @@
       "when": 1797979785852,
       "tag": "0012_year_closing_rules",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797980948977,
+      "tag": "0013_tax_rates",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797980949248,
+      "tag": "0014_tax_rates_no_overlap",
+      "breakpoints": true
     }
   ]
 }

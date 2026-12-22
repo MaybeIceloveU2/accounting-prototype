@@ -101,6 +101,12 @@ export function requireValue<Column extends string>(values: Record<Column, strin
   return values[column];
 }
 
+export function oneOf<Value extends string>(values: readonly Value[], column: string, value: string): Value {
+  const found = values.find((candidate) => candidate === value);
+  if (!found) throw new Error(`Unknown ${column}: ${value}`);
+  return found;
+}
+
 export type ImportDocument = {
   line: number;
   kind: DocumentKind;

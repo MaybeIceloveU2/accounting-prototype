@@ -9,7 +9,7 @@ export async function resetDatabase() {
   await pool.query(`
     BEGIN;
     SET LOCAL session_replication_role = replica;
-    TRUNCATE accounts, periods, journal_entries, journal_lines, partners, documents, settlements, reconciliation_notes RESTART IDENTITY;
+    TRUNCATE accounts, periods, journal_entries, journal_lines, partners, documents, settlements, reconciliation_notes, tax_rates RESTART IDENTITY;
     COMMIT;
   `);
 }

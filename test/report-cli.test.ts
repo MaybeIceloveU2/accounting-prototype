@@ -43,6 +43,24 @@ test("prints the balance sheet and its check", () => {
   expect(stdout).toMatch(/Difference +0\.00/);
 });
 
+test("prints the VAT of a month with its warnings", () => {
+  const { status, stdout, stderr } = run("vat", "2568-01");
+  expect({ status, stderr }).toEqual({ status: 0, stderr: "" });
+  expect(stdout).toMatch(/CN-G4 +-1000\.00 +-70\.00 +บริษัท/);
+  expect(stdout).toMatch(/Total output VAT +19000\.00 +1330\.00/);
+  expect(stdout).toMatch(/Output minus input VAT +490\.00/);
+  expect(stdout).toContain("! no vat rate is known for 2025-01-05");
+  expect(stdout).toContain("Warnings: 5");
+});
+
+test("prints the withholding tax of a month", () => {
+  const { status, stdout } = run("withholding", "2568-01");
+  expect(status).toBe(0);
+  expect(stdout).toMatch(/R-G6 +10000\.00 +300\.00 /);
+  expect(stdout).toMatch(/Total withheld from vendors +10000\.00 +300\.00/);
+  expect(stdout).toContain("For checking only");
+});
+
 test.each([[[]], [["profit", "2568-01"]], [["balance"]], [["profits", "2568-01", "2568-02"]]])("explains its use for %j", (args) =>
   expect(run(...args)).toMatchObject({ status: 1, stderr: expect.stringContaining("Usage") }));
 
