@@ -1,0 +1,4 @@
+kind,number,date,entry_date,partner_code,partner_name,account_code,amount,vat,withheld,settles
+receipt,R-001,20/01/2569,,C001,บริษัท ตัวอย่าง ก จำกัด,1000,"10,700.00",,300.00,INV-001
+receipt,R-001,20/01/2569,,C001,บริษัท ตัวอย่าง ก จำกัด,1000,535.00,,,INV-002
+invoice,INV-001,05/01/2569,,C001,บริษัท ตัวอย่าง ก จำกัด,4000,"10,000.00",700.00,,
