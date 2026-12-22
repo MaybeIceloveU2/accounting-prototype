@@ -1,7 +1,6 @@
 import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
-import { drizzle } from "drizzle-orm/node-postgres";
-import pg from "pg";
+import { fail, withDatabase } from "../command.ts";
 import type { Db } from "../ledger.ts";
 import { importDocuments } from "./documents.ts";
 import { parseDate, type ImportError } from "./parse.ts";
@@ -75,24 +74,11 @@ function readArguments() {
 }
 
 const input = readArguments();
-if (!input) {
-  console.error(USAGE);
-  process.exitCode = 1;
-} else if (!process.env.DATABASE_URL) {
-  console.error("DATABASE_URL is not set");
-  process.exitCode = 1;
-} else {
-  const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
-  try {
-    const outcome = await input.command.run(drizzle(pool), input.args, { commit: input.commit });
+if (!input) fail(USAGE);
+else {
+  await withDatabase(async (db) => {
+    const outcome = await input.command.run(db, input.args, { commit: input.commit });
     report(outcome);
     if (outcome.errors.length > 0) process.exitCode = 1;
-  } catch (error) {
-    // Drizzle puts the query and its values in the message, so show only the cause.
-    const { message, cause } = error as Error;
-    console.error(cause instanceof Error ? cause.message : message);
-    process.exitCode = 1;
-  } finally {
-    await pool.end();
-  }
+  });
 }
