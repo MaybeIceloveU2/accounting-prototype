@@ -8,6 +8,34 @@
       "when": 1797958962335,
       "tag": "0000_baseline",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797959662029,
+      "tag": "0001_ledger",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797959682785,
+      "tag": "0002_ledger_rules",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797962996668,
+      "tag": "0003_period_gaps_and_account_type",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797963059558,
+      "tag": "0004_close_only_ended_months",
+      "breakpoints": true
     }
   ]
 }

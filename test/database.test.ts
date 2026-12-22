@@ -1,11 +1,9 @@
 import { readFileSync } from "node:fs";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
-import pg from "pg";
 import { afterAll, expect, test } from "vitest";
-import { testDatabaseUrl } from "./test-database-url";
+import { pool } from "./db";
 
-const pool = new pg.Pool({ connectionString: testDatabaseUrl() });
 afterAll(() => pool.end());
 
 async function appliedMigrations() {
