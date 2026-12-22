@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { bigint, check, date, integer, numeric, pgEnum, pgTable, primaryKey, smallint, text, timestamp, type AnyPgColumn } from "drizzle-orm/pg-core";
 
-// Rules that need triggers are in the custom migrations, drizzle/0002 and 0003.
+// Rules that need triggers are in the custom migrations, drizzle/0002 to 0004.
 
 export const accountType = pgEnum("account_type", ["asset", "liability", "equity", "revenue", "expense"]);
 

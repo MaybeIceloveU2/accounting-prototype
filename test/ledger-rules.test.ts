@@ -177,6 +177,25 @@ test("rejects closing a period when the month before it was never created", asyn
   expect((await close("2026-03-01")).rowCount).toBe(1);
 });
 
+test("rejects closing the current month, but accepts the one before it", async () => {
+  await pool.query("DELETE FROM periods");
+  const { rows } = await pool.query(`
+    INSERT INTO periods (month)
+    SELECT (date_trunc('month', now() AT TIME ZONE 'Asia/Bangkok') - ago)::date
+    FROM unnest(ARRAY[interval '1 month', interval '0']) AS ago
+    RETURNING month::text`);
+  expect((await close(rows[0].month)).rowCount).toBe(1);
+  await expect(close(rows[1].month)).rejects.toThrow("has not ended");
+});
+
+test.each([
+  ["2026-01-31T16:59:59Z", false],
+  ["2026-01-31T17:00:00Z", true],
+])("January 2026 seen at %s has ended in Bangkok: %s", async (at, ended) => {
+  const { rows } = await pool.query("SELECT month_has_ended('2026-01-01', $1) AS ended", [at]);
+  expect(rows[0].ended).toBe(ended);
+});
+
 test("rejects changing the type of an account that has entries", async () => {
   await post();
   await expect(pool.query("UPDATE accounts SET type = 'expense' WHERE id = 1")).rejects.toThrow("has posted entries");
