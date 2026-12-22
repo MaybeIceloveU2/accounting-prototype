@@ -7,9 +7,9 @@ import { voidDocument } from "../src/documents";
 import { importDocuments } from "../src/import/documents";
 import { importJournal } from "../src/import/journal";
 import { importRates } from "../src/import/rates";
-import { importAccounts, openYear } from "../src/import/setup";
+import { importAccounts, importOpening, openYear } from "../src/import/setup";
 import { formatMoney } from "../src/money";
-import { vatReport, type TaxSide } from "../src/report/tax";
+import { vatReport, withholdingReport, type TaxSide } from "../src/report/tax";
 import { pool, resetDatabase } from "./db";
 
 const db = drizzle(pool);
@@ -129,5 +129,64 @@ describe("VAT", () => {
 
   test("refuses a month that is not written as its first day", async () => {
     await expect(vatReport(db, "2025-01-31")).rejects.toThrow("Invalid month: 2025-01-31");
+  });
+});
+
+describe("withholding tax", () => {
+  const warnings = (side: TaxSide) => side.rows.map((row) => row.warnings);
+  const BILL = "expense,B-1,05/01/2568,,V1,Vendor,5000,10000,700,,";
+
+  test("W1: the withholding tax of F1", async () => {
+    await importDocuments(db, fixture("statement-documents"), commit);
+    const { byCustomers, fromVendors } = await withholdingReport(db, "2025-01-01");
+    expect(rowsOf(byCustomers)).toEqual([["R-G6", "10000.00", "300.00", []]]);
+    expect(rowsOf(fromVendors)).toEqual([["P-G10", "10000.00", "300.00", []]]);
+    expect(totalsOf(byCustomers)).toEqual(["10000.00", "300.00", "300.00", "0.00"]);
+    expect(totalsOf(fromVendors)).toEqual(["10000.00", "300.00", "300.00", "0.00"]);
+  });
+
+  test("W2: half of a bill has half of its base", async () => {
+    await save(BILL, "payment,P-1,10/01/2568,,V1,Vendor,1000,5350,,150,B-1");
+    const { fromVendors } = await withholdingReport(db, "2025-01-01");
+    expect(rowsOf(fromVendors)).toEqual([["P-1", "5000.00", "150.00", []]]);
+    expect(fromVendors.rows[0]!.rate).toBe("service 3.00%");
+  });
+
+  test("one payment for several bills adds up their bases, and rounds once", async () => {
+    await save(
+      "expense,B-1,05/01/2568,,V1,Vendor,5000,100,7,,", "expense,B-2,05/01/2568,,V1,Vendor,5000,100,,,",
+      "payment,P-1,10/01/2568,,V1,Vendor,1000,50,,2,B-1", "payment,P-1,10/01/2568,,V1,Vendor,1000,20,,0,B-2",
+    );
+    expect(rowsOf((await withholdingReport(db, "2025-01-01")).fromVendors)).toEqual([["P-1", "66.73", "2.00", []]]);
+  });
+
+  test("names every category that has the rate", async () => {
+    await save(BILL, "payment,P-1,10/01/2568,,V1,Vendor,1000,10700,,100,B-1");
+    expect((await withholdingReport(db, "2025-01-01")).fromVendors.rows[0]!.rate).toBe("electronic 1.00%, transport 1.00%");
+  });
+
+  test("warns when no rate gives the tax withheld", async () => {
+    await save(BILL, "payment,P-1,10/01/2568,,V1,Vendor,1000,10700,,321,B-1");
+    expect(warnings((await withholdingReport(db, "2025-01-01")).fromVendors)).toEqual([["differs by 21.00 from service 3.00%, which is 300.00"]]);
+  });
+
+  test("warns when the payment is entered in another month, or voided in one", async () => {
+    await save(BILL, "payment,P-1,31/01/2568,01/02/2568,V1,Vendor,1000,10700,,300,B-1");
+    await voidNumber("P-1", "2025-03-01");
+    expect(warnings((await withholdingReport(db, "2025-02-01")).fromVendors)).toEqual([["dated 2025-01-31, in another month"]]);
+    const { fromVendors } = await withholdingReport(db, "2025-03-01");
+    expect(rowsOf(fromVendors)).toEqual([["P-1", "-10000.00", "-300.00", ["voided, but entered in another month (2025-02)"]]]);
+  });
+
+  test("does not guess the base of an opening document, because its VAT is unknown", async () => {
+    await resetDatabase();
+    await importAccounts(db, fixture("accounts"), commit);
+    await importRates(db, readFileSync("docs/tax-rates.csv"), commit);
+    await importOpening(db, { date: "2025-12-31", balances: fixture("opening-balances"), documents: fixture("opening-documents") }, commit);
+    await openYear(db, "2026");
+    await save("receipt,R-1,05/01/2569,,C001,บริษัท ตัวอย่าง ก จำกัด,1000,10700,,300,INV-OLD-1");
+    const { byCustomers } = await withholdingReport(db, "2026-01-01");
+    expect(rowsOf(byCustomers)).toEqual([["R-1", undefined, "300.00", ["the base is unknown, because INV-OLD-1 is an opening document"]]]);
+    expect(totalsOf(byCustomers)).toEqual(["0.00", "300.00", "300.00", "0.00"]);
   });
 });
