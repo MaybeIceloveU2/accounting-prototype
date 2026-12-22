@@ -69,6 +69,12 @@ export function parseDate(value: string): string {
   return date.toISOString().slice(0, 10);
 }
 
+/** A year of the common era. Accepts the Buddhist or the common era. */
+export function parseYear(value: string): string {
+  if (!/^\d{4}$/.test(value)) throw new Error(`Invalid year: ${value}`);
+  return parseDate(`${value}-01-01`).slice(0, 4);
+}
+
 /** The last day of a month, written as YYYY-MM in the Buddhist or the common era. */
 export function lastDayOf(month: string): string {
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new Error(`Invalid month: ${month}`);

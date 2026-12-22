@@ -24,13 +24,13 @@ describe("chart of accounts", () => {
   const HEADER = "code,name,type,role";
 
   test("saves new accounts, and skips the ones it already has", async () => {
-    expect(await importAccounts(db, CHART, { commit: true })).toEqual({ committed: true, saved: 12, skipped: 0, errors: [] });
-    expect(await importAccounts(db, CHART, { commit: true })).toEqual({ committed: true, saved: 0, skipped: 12, errors: [] });
-    expect(await db.$count(accounts)).toBe(12);
+    expect(await importAccounts(db, CHART, { commit: true })).toEqual({ committed: true, saved: 13, skipped: 0, errors: [] });
+    expect(await importAccounts(db, CHART, { commit: true })).toEqual({ committed: true, saved: 0, skipped: 13, errors: [] });
+    expect(await db.$count(accounts)).toBe(13);
   });
 
   test("a preview saves nothing", async () => {
-    expect(await importAccounts(db, CHART, { commit: false })).toMatchObject({ committed: false, saved: 12 });
+    expect(await importAccounts(db, CHART, { commit: false })).toMatchObject({ committed: false, saved: 13 });
     expect(await db.$count(accounts)).toBe(0);
   });
 

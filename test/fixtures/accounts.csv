@@ -7,6 +7,7 @@ code,name,type,role
 2100,ภาษีขาย,liability,output_vat
 2200,ภาษีหัก ณ ที่จ่ายค้างนำส่ง,liability,withheld_from_vendors
 3000,ทุน,equity,
+3100,กำไรสะสม,equity,retained_earnings
 3900,พักยอดยกมา,equity,opening_balance
 4000,รายได้,revenue,
 4100,รับคืน/ส่วนลด,revenue,

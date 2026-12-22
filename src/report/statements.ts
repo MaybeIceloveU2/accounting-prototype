@@ -21,7 +21,11 @@ async function sectionsOf(db: Db, { from, to }: { from?: string; to: string }): 
     .from(journalLines)
     .innerJoin(journalEntries, eq(journalEntries.id, journalLines.entryId))
     .innerJoin(accounts, eq(accounts.id, journalLines.accountId))
-    .where(and(from === undefined ? undefined : gte(journalEntries.entryDate, from), lte(journalEntries.entryDate, to)))
+    .where(and(
+      lte(journalEntries.entryDate, to),
+      // A closing entry empties the accounts of a year, but does not change what the year earned.
+      from === undefined ? undefined : and(gte(journalEntries.entryDate, from), eq(journalEntries.closing, false)),
+    ))
     .groupBy(accounts.id)
     .orderBy(asc(accounts.code));
 

@@ -27,7 +27,7 @@ test("a preview saves nothing until --commit is given", async () => {
   expect(await db.$count(accounts)).toBe(0);
 
   expect(run("accounts", "test/fixtures/accounts.csv", "--commit")).toMatchObject({ status: 0 });
-  expect(await db.$count(accounts)).toBe(12);
+  expect(await db.$count(accounts)).toBe(13);
 });
 
 test("sets up a ledger and imports documents", async () => {
