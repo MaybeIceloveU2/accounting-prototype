@@ -1,15 +1,9 @@
 import type { Decimal } from "decimal.js";
+import type { controlRole, documentKind } from "./db/schema";
 import type { Line } from "./ledger";
 
-export type DocumentKind = "invoice" | "credit_note" | "expense" | "receipt" | "payment";
-
-export type ControlRole =
-  | "receivable"
-  | "payable"
-  | "output_vat"
-  | "input_vat"
-  | "withheld_by_customers"
-  | "withheld_from_vendors";
+export type DocumentKind = (typeof documentKind.enumValues)[number];
+export type ControlRole = (typeof controlRole.enumValues)[number];
 
 /** The account that plays each role. */
 export type Controls = Partial<Record<ControlRole, number>>;

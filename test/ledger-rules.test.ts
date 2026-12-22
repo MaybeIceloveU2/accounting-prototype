@@ -1,7 +1,7 @@
 // Direct SQL only: these rules must hold even when the application code is bypassed.
 import type pg from "pg";
-import { afterAll, beforeEach, expect, test, vi } from "vitest";
-import { pool, resetDatabase, transaction } from "./db";
+import { afterAll, beforeEach, expect, test } from "vitest";
+import { pool, resetDatabase, someoneWaitsForLock, transaction } from "./db";
 
 type Line = [account: number, debit: string, credit: string];
 const G1_LINES: Line[] = [
@@ -33,15 +33,6 @@ async function countEntries() {
   const { rows } = await pool.query("SELECT count(*)::int AS count FROM journal_entries");
   return rows[0].count;
 }
-
-/** Resolves once some connection is blocked on a lock, so races do not depend on timing. */
-const someoneWaitsForLock = () =>
-  vi.waitFor(async () => {
-    const { rowCount } = await pool.query(
-      "SELECT FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'",
-    );
-    expect(rowCount).toBe(1);
-  });
 
 beforeEach(async () => {
   await resetDatabase();
