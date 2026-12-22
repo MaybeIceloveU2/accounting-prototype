@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import type { Decimal } from "decimal.js";
 import { asc, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { afterAll, beforeEach, describe, expect, test } from "vitest";
@@ -7,7 +8,9 @@ import { importDocuments } from "../src/import/documents";
 import { importJournal } from "../src/import/journal";
 import { importAccounts, openYear } from "../src/import/setup";
 import { closePeriod, closeYear, reverseEntry } from "../src/ledger";
-import { formatMoney } from "../src/money";
+import { formatMoney, parseMoney } from "../src/money";
+import { loadOurBooks } from "../src/reconcile/books";
+import { compareBooks } from "../src/reconcile/compare";
 import { balanceSheet, incomeStatement } from "../src/report/statements";
 import { pool, resetDatabase, someoneWaitsForLock, transaction } from "./db";
 
@@ -183,4 +186,43 @@ test("closing a year waits for an entry that is being posted, and includes it", 
   } finally {
     client.release();
   }
+});
+
+describe("reconciling after the end of a year", () => {
+  async function secondYear() {
+    await importF1();
+    await closeMonths();
+    await closeYear(db, "2025");
+    await openYear(db, "2026");
+    await importDocuments(db, csv(DOCUMENT_HEADER, "invoice,INV-2,05/01/2569,C001,บริษัท ตัวอย่าง ก จำกัด,4000,10000,700"), commit);
+    const { opening, lines } = await loadOurBooks(db);
+    const theirBalances = new Map<string, Decimal>();
+    for (const { accountCode, net } of lines) theirBalances.set(accountCode, (theirBalances.get(accountCode) ?? parseMoney("0")).plus(net));
+    return { asOf: "2026-01-31", opening, ours: lines, theirBalances };
+  }
+
+  test("two programs that both closed the year agree", async () => {
+    const books = await secondYear();
+    expect(compareBooks({ ...books, theirs: books.ours })).toEqual({ documents: [], accounts: [] });
+  });
+
+  test("a closing entry with another number is recognised as perhaps the same", async () => {
+    const books = await secondYear();
+    const theirs = books.ours.map((line) => (line.reference === "CLOSE-2025" ? { ...line, reference: "GL-99" } : line));
+    const { documents, accounts: differences } = compareBooks({ ...books, theirs });
+    expect(differences).toEqual([]);
+    expect(documents.map(({ reference, kind, twin }) => [reference, kind, twin])).toEqual([
+      ["CLOSE-2025", "only_ours", "GL-99"], ["GL-99", "only_theirs", "CLOSE-2025"],
+    ]);
+  });
+
+  test("a program that closes without an entry in its ledger leaves an unexplained part", async () => {
+    const books = await secondYear();
+    const theirs = books.ours.filter((line) => line.reference !== "CLOSE-2025");
+    const { documents, accounts: differences } = compareBooks({ ...books, theirs });
+    expect(documents.map(({ reference, kind }) => [reference, kind])).toEqual([["CLOSE-2025", "only_ours"]]);
+    expect(differences.map((row) => [row.accountCode, formatMoney(row.difference), formatMoney(row.unexplained)])).toEqual([
+      ["3100", "0.00", "7000.00"], ["4000", "0.00", "-20000.00"], ["4100", "0.00", "1000.00"], ["5000", "0.00", "12000.00"],
+    ]);
+  });
 });
