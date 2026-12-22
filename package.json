@@ -16,6 +16,7 @@
     "db:generate": "drizzle-kit generate",
     "import": "node --env-file-if-exists=.env src/import/cli.ts",
     "reconcile": "node --env-file-if-exists=.env src/reconcile/cli.ts",
+    "report": "node --env-file-if-exists=.env src/report/cli.ts",
     "db:migrate": "drizzle-kit migrate"
   },
   "dependencies": {

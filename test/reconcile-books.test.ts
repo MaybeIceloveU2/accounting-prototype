@@ -5,10 +5,11 @@ import { afterAll, beforeEach, describe, expect, test } from "vitest";
 import { accounts, documents } from "../src/db/schema";
 import { voidDocument } from "../src/documents";
 import { importDocuments } from "../src/import/documents";
+import { lastDayOf } from "../src/import/parse";
 import { importAccounts, importOpening, openYear } from "../src/import/setup";
 import { postEntry, reverseEntry, trialBalance } from "../src/ledger";
 import { formatMoney, parseMoney } from "../src/money";
-import { lastDayOf, loadOurBooks, parseLedger, parseTrialBalance } from "../src/reconcile/books";
+import { loadOurBooks, parseLedger, parseTrialBalance } from "../src/reconcile/books";
 import { pool, resetDatabase } from "./db";
 
 const db = drizzle(pool);

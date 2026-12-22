@@ -2,10 +2,10 @@ import { readFileSync } from "node:fs";
 import type { Decimal } from "decimal.js";
 import { fail, withDatabase } from "../command.ts";
 import { differenceCause } from "../db/schema.ts";
-import type { ImportError } from "../import/parse.ts";
+import { lastDayOf, type ImportError } from "../import/parse.ts";
 import type { Db } from "../ledger.ts";
 import { formatMoney } from "../money.ts";
-import { lastDayOf, loadOurBooks, parseLedger, parseTrialBalance } from "./books.ts";
+import { loadOurBooks, parseLedger, parseTrialBalance } from "./books.ts";
 import { compareBooks, type DocumentDifference } from "./compare.ts";
 import { loadNotes, saveNote, type FoundNote } from "./notes.ts";
 

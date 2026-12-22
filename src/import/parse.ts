@@ -69,6 +69,13 @@ export function parseDate(value: string): string {
   return date.toISOString().slice(0, 10);
 }
 
+/** The last day of a month, written as YYYY-MM in the Buddhist or the common era. */
+export function lastDayOf(month: string): string {
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new Error(`Invalid month: ${month}`);
+  const [year, number] = parseDate(`${month}-01`).split("-").map(Number);
+  return new Date(Date.UTC(year!, number!, 0)).toISOString().slice(0, 10);
+}
+
 /** Accepts 1234.5 and 1,234.50. Signs are refused, because the kind of document gives the direction. */
 export function parseAmount(value: string): Decimal {
   if (!/^(\d+|\d{1,3}(,\d{3})+)(\.\d{1,2})?$/.test(value)) throw new Error(`Invalid amount: ${value}`);

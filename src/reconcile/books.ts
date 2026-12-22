@@ -5,13 +5,6 @@ import type { Db } from "../ledger.ts";
 import { parseMoney } from "../money.ts";
 import type { BookLine } from "./compare.ts";
 
-/** The last day of a month, written as YYYY-MM in the Buddhist or the common era. */
-export function lastDayOf(month: string): string {
-  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new Error(`Invalid month: ${month}`);
-  const [year, number] = parseDate(`${month}-01`).split("-").map(Number);
-  return new Date(Date.UTC(year!, number!, 0)).toISOString().slice(0, 10);
-}
-
 export function parseTrialBalance(bytes: Uint8Array): { balances: Map<string, Decimal>; errors: ImportError[] } {
   const { rows, errors } = parseTable(bytes, { required: ["account_code", "debit", "credit"], optional: [] });
   const balances = new Map<string, Decimal>();
