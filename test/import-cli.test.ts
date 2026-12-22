@@ -6,14 +6,14 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { afterAll, beforeEach, expect, test } from "vitest";
 import { accounts, documents } from "../src/db/schema";
 import { pool, resetDatabase } from "./db";
-import { testDatabaseUrl } from "./test-database-url";
+import { appDatabaseUrl } from "./test-database-url";
 
 const db = drizzle(pool);
 
 function run(...args: string[]) {
   const { status, stdout, stderr } = spawnSync(process.execPath, ["src/import/cli.ts", ...args], {
     encoding: "utf8",
-    env: { ...process.env, DATABASE_URL: testDatabaseUrl() },
+    env: { ...process.env, DATABASE_URL: appDatabaseUrl() },
   });
   return { status, stdout, stderr };
 }

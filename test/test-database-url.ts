@@ -5,3 +5,12 @@ export function testDatabaseUrl(value = process.env.TEST_DATABASE_URL): string {
   }
   return value;
 }
+
+/** The test database, opened with the role of the app. Roles are shared with the development database, so its password stays the same. */
+export function appDatabaseUrl(): string {
+  const url = new URL(testDatabaseUrl());
+  const app = new URL(process.env.DATABASE_URL ?? "");
+  url.username = app.username;
+  url.password = app.password;
+  return url.href;
+}

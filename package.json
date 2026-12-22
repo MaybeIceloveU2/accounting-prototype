@@ -18,7 +18,9 @@
     "reconcile": "node --env-file-if-exists=.env src/reconcile/cli.ts",
     "report": "node --env-file-if-exists=.env src/report/cli.ts",
     "close": "node --env-file-if-exists=.env src/close/cli.ts",
-    "db:migrate": "drizzle-kit migrate"
+    "backup": "node --env-file-if-exists=.env src/backup/cli.ts",
+    "restore-check": "node --env-file-if-exists=.env src/backup/cli.ts check",
+    "db:migrate": "drizzle-kit migrate && node --env-file-if-exists=.env src/db/app-role.ts"
   },
   "dependencies": {
     "csv-parse": "7.0.3",

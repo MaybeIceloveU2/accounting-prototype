@@ -4,7 +4,7 @@ import {
   unique, uniqueIndex, type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 
-// Rules that need triggers are in the custom migrations, drizzle/0002 to 0004, 0006, 0009, 0012 and 0014.
+// Rules that need triggers are in the custom migrations, drizzle/0002 to 0004, 0006, 0009, 0012, 0014 to 0016.
 
 export const accountType = pgEnum("account_type", ["asset", "liability", "equity", "revenue", "expense"]);
 
