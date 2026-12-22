@@ -27,11 +27,11 @@
 > อ่าน CLAUDE.md และ docs/PLAN.md แล้ววางแผนเฉพาะเฟส 1 ตรวจเวอร์ชันที่ติดตั้งจริงในเครื่องก่อนเลือกเวอร์ชัน ยังไม่ต้องสร้างตารางบัญชี
 
 ## เฟส 2: Ledger core
-- [ ] ตาราง `accounts`, `periods`, `journal_entries`, `journal_lines`
-- [ ] Money module: Decimal และกฎปัดเศษที่เดียว
-- [ ] Post, reverse, ปิดงวด
-- [ ] DB ตรวจว่าเดบิต = เครดิตตอน commit และกันแก้/ลบรายการที่ post แล้ว
-- [ ] งบทดลอง ณ วันที่กำหนด
+- [x] ตาราง `accounts`, `periods`, `journal_entries`, `journal_lines`
+- [x] Money module: Decimal และกฎปัดเศษที่เดียว
+- [x] Post, reverse, ปิดงวด
+- [x] DB ตรวจว่าเดบิต = เครดิตตอน commit และกันแก้/ลบรายการที่ post แล้ว
+- [x] งบทดลอง ณ วันที่กำหนด
 
 **จบเมื่อ:** ลง journal ของ G1–G8 ได้ยอดตรง, R1–R4 ถูกปฏิเสธแม้ยิง SQL ตรงเข้า DB
 
