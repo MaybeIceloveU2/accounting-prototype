@@ -4,7 +4,7 @@ import {
   unique, uniqueIndex, type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 
-// Rules that need triggers are in the custom migrations, drizzle/0002 to 0004 and 0006.
+// Rules that need triggers are in the custom migrations, drizzle/0002 to 0004, 0006 and 0009.
 
 export const accountType = pgEnum("account_type", ["asset", "liability", "equity", "revenue", "expense"]);
 
@@ -14,6 +14,8 @@ export const controlRole = pgEnum("control_role", [
 ]);
 
 export const documentKind = pgEnum("document_kind", ["invoice", "credit_note", "expense", "receipt", "payment"]);
+
+export const differenceCause = pgEnum("difference_cause", ["our_error", "their_error", "timing", "method"]);
 
 export const accounts = pgTable("accounts", {
   id: integer().primaryKey().generatedAlwaysAsIdentity(),
@@ -94,4 +96,23 @@ export const settlements = pgTable("settlements", {
   primaryKey({ columns: [t.documentId, t.settlesId] }),
   index("settlements_settles_id_index").on(t.settlesId),
   check("settlements_amount_positive", sql`${t.amount} > 0 and ${t.amount} <> 'NaN'`),
+]);
+
+/**
+ * Why a reconciliation found a difference, with one row for each account. Later rows replace earlier
+ * ones. A cause only counts while the difference is still the same.
+ */
+export const reconciliationNotes = pgTable("reconciliation_notes", {
+  id: bigint({ mode: "bigint" }).primaryKey().generatedAlwaysAsIdentity(),
+  /** The number of the document, or null for the part of an account that no document explains. */
+  reference: text(),
+  /** Not a foreign key, because the other program may use accounts that we do not have. */
+  accountCode: text("account_code").notNull(),
+  difference: numeric({ precision: 18, scale: 2 }).notNull(),
+  cause: differenceCause().notNull(),
+  note: text().notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  check("reconciliation_notes_difference_not_zero", sql`${t.difference} <> 0 and ${t.difference} <> 'NaN'`),
+  check("reconciliation_notes_note_not_blank", sql`${t.note} ~ '[^[:space:]]'`),
 ]);
