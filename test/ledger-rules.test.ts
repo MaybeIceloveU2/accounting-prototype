@@ -167,6 +167,26 @@ test.each([
   await expect(pool.query(statement)).rejects.toThrow(message);
 });
 
+test("rejects closing a period when the month before it was never created", async () => {
+  await pool.query("DELETE FROM periods WHERE month = '2026-02-01'");
+  await close("2026-01-01");
+  await expect(close("2026-03-01")).rejects.toThrow("period 2026-02-01 is missing");
+
+  await pool.query("INSERT INTO periods (month) VALUES ('2026-02-01')");
+  await close("2026-02-01");
+  expect((await close("2026-03-01")).rowCount).toBe(1);
+});
+
+test("rejects changing the type of an account that has entries", async () => {
+  await post();
+  await expect(pool.query("UPDATE accounts SET type = 'expense' WHERE id = 1")).rejects.toThrow("has posted entries");
+  expect((await pool.query("UPDATE accounts SET name = 'Renamed' WHERE id = 1")).rowCount).toBe(1);
+});
+
+test("allows changing the type of an unused account", async () => {
+  expect((await pool.query("UPDATE accounts SET type = 'expense' WHERE id = 1")).rowCount).toBe(1);
+});
+
 test("closing a period waits for an earlier period that is being added, then fails", async () => {
   const other = await pool.connect();
   try {

@@ -22,6 +22,13 @@
       "when": 1797959682785,
       "tag": "0002_ledger_rules",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797962996668,
+      "tag": "0003_period_gaps_and_account_type",
+      "breakpoints": true
     }
   ]
 }
