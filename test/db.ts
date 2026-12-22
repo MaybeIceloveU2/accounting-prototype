@@ -1,4 +1,5 @@
 import pg from "pg";
+import { expect, vi } from "vitest";
 import { testDatabaseUrl } from "./test-database-url";
 
 export const pool = new pg.Pool({ connectionString: testDatabaseUrl() });
@@ -8,7 +9,7 @@ export async function resetDatabase() {
   await pool.query(`
     BEGIN;
     SET LOCAL session_replication_role = replica;
-    TRUNCATE accounts, periods, journal_entries, journal_lines RESTART IDENTITY;
+    TRUNCATE accounts, periods, journal_entries, journal_lines, partners, documents, settlements RESTART IDENTITY;
     COMMIT;
   `);
 }
@@ -27,3 +28,12 @@ export async function transaction<T>(work: (client: pg.PoolClient) => Promise<T>
     client.release();
   }
 }
+
+/** Resolves once some connection is blocked on a lock, so races do not depend on timing. */
+export const someoneWaitsForLock = () =>
+  vi.waitFor(async () => {
+    const { rowCount } = await pool.query(
+      "SELECT FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'",
+    );
+    expect(rowCount).toBe(1);
+  });

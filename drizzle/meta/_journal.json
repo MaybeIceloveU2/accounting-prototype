@@ -36,6 +36,20 @@
       "when": 1797963059558,
       "tag": "0004_close_only_ended_months",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797963487044,
+      "tag": "0005_documents",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797963550588,
+      "tag": "0006_document_rules",
+      "breakpoints": true
     }
   ]
 }
