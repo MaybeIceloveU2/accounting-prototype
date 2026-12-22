@@ -1,10 +1,11 @@
-import { and, desc, eq, sql, TransactionRollbackError } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { accounts, documents, journalEntries, partners, settlements } from "../db/schema";
 import { saveDocument } from "../documents";
 import type { Db } from "../ledger";
 import { formatMoney } from "../money";
 import type { DocumentKind } from "../posting";
 import { parseDocuments, type ImportDocument, type ImportError } from "./parse";
+import { allOrNothing, explain } from "./run";
 
 export type ImportResult = {
   committed: boolean;
@@ -100,15 +101,36 @@ async function importDocument(db: Db, document: ImportDocument, known: Known): P
   return newPartner;
 }
 
-/** Explains an error that the data caused. Anything else, such as a lost connection, is thrown again. */
-function explain(error: unknown, { entryDate }: ImportDocument): string {
-  if (!(error instanceof Error)) throw error;
-  if (error.cause === undefined && !("code" in error)) return error.message;
-  const { code, constraint, message } = (error.cause ?? error) as { code?: string; constraint?: string; message: string };
-  if (constraint === "journal_entries_period_month_periods_month_fk") return `There is no accounting period for ${entryDate}`;
-  // Classes 22 and 23 are bad values and broken rules.
-  if (code && /^2[23]/.test(code)) return message;
-  throw error;
+/** Saves the documents one by one, and records the ones that fail. */
+export async function saveDocuments(
+  tx: Db, toSave: ImportDocument[], result: Pick<ImportResult, "saved" | "skipped" | "newPartners" | "errors">,
+) {
+  const known: Known = {
+    accounts: new Map((await tx.select().from(accounts)).map(({ code, id }) => [code, id])),
+    partners: new Map((await tx.select().from(partners)).map((partner) => [partner.code, partner])),
+  };
+  // Invoices and expenses first, because the other documents settle them.
+  const ordered = [
+    ...toSave.filter((document) => document.settles.length === 0),
+    ...toSave.filter((document) => document.settles.length > 0),
+  ];
+  for (const document of ordered) {
+    try {
+      const outcome = await tx.transaction((savepoint) => importDocument(savepoint, document, known));
+      if (outcome === "skipped") {
+        result.skipped += 1;
+        continue;
+      }
+      result.saved += 1;
+      if (outcome) {
+        known.partners.set(document.partnerCode, outcome);
+        result.newPartners.push(document.partnerCode);
+      }
+    } catch (error) {
+      result.errors.push({ line: document.line, message: explain(error, document.entryDate) });
+    }
+  }
+  result.errors.sort((a, b) => a.line - b.line);
 }
 
 /**
@@ -117,41 +139,7 @@ function explain(error: unknown, { entryDate }: ImportDocument): string {
  */
 export async function importDocuments(db: Db, bytes: Uint8Array, { commit }: { commit: boolean }): Promise<ImportResult> {
   const parsed = parseDocuments(bytes);
-  const result: ImportResult = { committed: false, saved: 0, skipped: 0, newPartners: [], errors: parsed.errors };
-  // Invoices and expenses first, because the other documents settle them.
-  const ordered = [
-    ...parsed.documents.filter((document) => document.settles.length === 0),
-    ...parsed.documents.filter((document) => document.settles.length > 0),
-  ];
-
-  try {
-    await db.transaction(async (tx) => {
-      const known: Known = {
-        accounts: new Map((await tx.select().from(accounts)).map(({ code, id }) => [code, id])),
-        partners: new Map((await tx.select().from(partners)).map((partner) => [partner.code, partner])),
-      };
-      for (const document of ordered) {
-        try {
-          const outcome = await tx.transaction((savepoint) => importDocument(savepoint, document, known));
-          if (outcome === "skipped") {
-            result.skipped += 1;
-            continue;
-          }
-          result.saved += 1;
-          if (outcome) {
-            known.partners.set(document.partnerCode, outcome);
-            result.newPartners.push(document.partnerCode);
-          }
-        } catch (error) {
-          result.errors.push({ line: document.line, message: explain(error, document) });
-        }
-      }
-      if (!commit || result.errors.length > 0) tx.rollback();
-    });
-    result.committed = true;
-  } catch (error) {
-    if (!(error instanceof TransactionRollbackError)) throw error;
-  }
-  result.errors.sort((a, b) => a.line - b.line);
-  return result;
+  const result = { saved: 0, skipped: 0, newPartners: [], errors: parsed.errors };
+  const committed = await allOrNothing(db, commit, result.errors, (tx) => saveDocuments(tx, parsed.documents, result));
+  return { committed, ...result };
 }

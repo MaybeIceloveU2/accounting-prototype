@@ -10,6 +10,7 @@ export const accountType = pgEnum("account_type", ["asset", "liability", "equity
 
 export const controlRole = pgEnum("control_role", [
   "receivable", "payable", "output_vat", "input_vat", "withheld_by_customers", "withheld_from_vendors",
+  "opening_balance",
 ]);
 
 export const documentKind = pgEnum("document_kind", ["invoice", "credit_note", "expense", "receipt", "payment"]);
