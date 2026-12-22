@@ -133,4 +133,20 @@ describe("documents", () => {
     expect(documents).toEqual([]);
     expect(errors.map((error) => error.line)).toEqual([3]);
   });
+
+  test("a row with an extra cell drops every document, because nobody knows which one it belongs to", () => {
+    const { documents, errors } = parse(
+      INVOICE, "receipt,R-1,05/01/2569,C1,Customer,1000,100,,,INV-1", "receipt,R-1,05/01/2569,C1,Customer,1000,100,,,INV-2,x",
+    );
+    expect(documents).toEqual([]);
+    expect(errors).toEqual([{ line: 4, message: "Expected 10 cells, found 11" }]);
+  });
+
+  test("so does a row without a number", () => {
+    const { documents, errors } = parse(
+      "receipt,R-1,05/01/2569,C1,Customer,1000,100,,,INV-1", "receipt,,05/01/2569,C1,Customer,1000,100,,,INV-2",
+    );
+    expect(documents).toEqual([]);
+    expect(errors).toEqual([{ line: 3, message: "Missing number" }]);
+  });
 });

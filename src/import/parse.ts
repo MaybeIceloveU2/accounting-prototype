@@ -104,8 +104,10 @@ type DocumentRow = Row<(typeof DOCUMENT_COLUMNS)["required" | "optional"][number
 /** The columns that must agree on every row of one document. */
 const SHARED_COLUMNS = ["date", "entry_date", "partner_code", "partner_name", "account_code"] as const;
 
+const findKind = (value: string) => documentKind.enumValues.find((kind) => kind === value);
+
 function parseDocumentRow({ line, values }: DocumentRow): ImportDocument {
-  const kind = documentKind.enumValues.find((known) => known === values.kind);
+  const kind = findKind(values.kind);
   if (!kind) throw new Error(`Unknown kind: ${values.kind}`);
 
   const documentDate = parseDate(requireValue(values, "date"));
@@ -132,10 +134,12 @@ function parseDocumentRow({ line, values }: DocumentRow): ImportDocument {
 
 /**
  * Reads source documents. A receipt, payment or credit note that settles several documents has one
- * row for each. One bad row drops its whole document, so a receipt is never read in part.
+ * row for each. One bad row drops its whole document, so a receipt is never read in part, and a row
+ * that cannot be matched to a document drops them all.
  */
 export function parseDocuments(bytes: Uint8Array): { documents: ImportDocument[]; errors: ImportError[] } {
   const { rows, errors } = parseTable(bytes, DOCUMENT_COLUMNS);
+  const misaligned = errors.length > 0;
   const found = new Map<string, { document: ImportDocument; first: DocumentRow }>();
   const broken = new Set<string>();
 
@@ -165,8 +169,10 @@ export function parseDocuments(bytes: Uint8Array): { documents: ImportDocument[]
     }
   }
 
+  // A row that is misaligned or has no known kind and number could belong to any of the documents.
+  const unidentified = misaligned || rows.some(({ values }) => !values.number || !findKind(values.kind));
   return {
-    documents: [...found].filter(([key]) => !broken.has(key)).map(([, { document }]) => document),
+    documents: unidentified ? [] : [...found].filter(([key]) => !broken.has(key)).map(([, { document }]) => document),
     errors: errors.sort((a, b) => a.line - b.line),
   };
 }
