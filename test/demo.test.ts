@@ -25,7 +25,8 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   await demo.end();
-  await pool.query(`DROP DATABASE ${NAME} WITH (FORCE)`);
+  // A pool ends before its connections have closed. Without FORCE, the drop waits for them instead of breaking them.
+  await pool.query(`DROP DATABASE ${NAME}`);
 });
 
 const tables = async (database: pg.Pool) =>
