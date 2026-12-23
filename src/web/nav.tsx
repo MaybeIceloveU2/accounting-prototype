@@ -11,12 +11,13 @@ const REPORTS = [
   ["/vat", "ภาษีมูลค่าเพิ่ม"],
   ["/withholding", "ภาษีหัก ณ ที่จ่าย"],
 ] as const;
+const IMPORT = ["/import", "นำเข้าไฟล์"] as const;
 
-export function Nav() {
+export function Nav({ canSave }: { canSave: boolean }) {
   const path = usePathname();
   return (
-    <nav aria-label="รายงาน">
-      {REPORTS.map(([href, name]) => (
+    <nav aria-label="เมนู">
+      {[...REPORTS, ...(canSave ? [IMPORT] : [])].map(([href, name]) => (
         <Link key={href} href={href} aria-current={path === href ? "page" : undefined}>{name}</Link>
       ))}
     </nav>

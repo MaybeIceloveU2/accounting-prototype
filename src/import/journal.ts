@@ -7,10 +7,10 @@ import type { ControlRole } from "../posting.ts";
 import { parseDate, parseNet, parseTable, requireValue, type ImportError, type Row } from "./parse.ts";
 import { allOrNothing, explain } from "./run.ts";
 
-const COLUMNS = {
+export const JOURNAL_COLUMNS = {
   required: ["reference", "date", "description", "account_code", "debit", "credit"], optional: [],
 } as const;
-type JournalRow = Row<(typeof COLUMNS)["required"][number]>;
+type JournalRow = Row<(typeof JOURNAL_COLUMNS)["required"][number]>;
 
 /** `net` is the debit minus the credit, and is never zero. */
 type JournalLine = { line: number; accountCode: string; net: Decimal };
@@ -36,7 +36,7 @@ function parseRow({ line, values }: JournalRow): JournalEntry {
 
 /** Rows with the same reference are one entry. One bad row drops its whole entry. */
 function parseJournal(bytes: Uint8Array): { entries: JournalEntry[]; errors: ImportError[] } {
-  const { rows, errors } = parseTable(bytes, COLUMNS);
+  const { rows, errors } = parseTable(bytes, JOURNAL_COLUMNS);
   // A row that is misaligned or has no reference could belong to any of the entries.
   const misaligned = errors.length > 0;
   const nameless = rows.filter(({ values }) => !values.reference);

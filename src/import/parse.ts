@@ -122,7 +122,7 @@ export type ImportDocument = {
   settles: { number: string; amount: Decimal }[];
 };
 
-const DOCUMENT_COLUMNS = {
+export const DOCUMENT_COLUMNS = {
   required: ["kind", "number", "date", "partner_code", "partner_name", "account_code", "amount"],
   optional: ["entry_date", "vat", "withheld", "settles"],
 } as const;

@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import pg from "pg";
 import { cache } from "react";
-import { login, logout, sessionUser, type User } from "../auth/session.ts";
+import { actAs, login, logout, sessionUser, type User } from "../auth/session.ts";
 import { refuseOwner } from "../db/role-check.ts";
 import type { Db } from "../ledger.ts";
 
@@ -43,6 +43,19 @@ export const requireUser = async (): Promise<User> => (await currentUser()) ?? r
 export async function readAsUser<T>(work: (db: Db) => Promise<T>): Promise<T> {
   await requireUser();
   return (await database()).transaction(work, { isolationLevel: "repeatable read", accessMode: "read only" });
+}
+
+/**
+ * Saves for the user of this request, in one transaction that the audit log puts in their name. Pages
+ * offer this only to editors, but anybody can call an action, so the role is checked here.
+ */
+export async function writeAsEditor<T>(work: (db: Db, user: User) => Promise<T>): Promise<T> {
+  const user = await requireUser();
+  if (user.role !== "editor") throw new Error(`${user.username} may not save`);
+  return (await database()).transaction(async (tx) => {
+    await actAs(tx, user.id);
+    return work(tx, user);
+  });
 }
 
 export async function signIn(username: string, password: string): Promise<boolean> {
