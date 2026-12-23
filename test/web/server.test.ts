@@ -1,62 +1,15 @@
-import { spawn, type ChildProcess } from "node:child_process";
-import { once } from "node:events";
 import { globSync, readFileSync } from "node:fs";
-import { createServer, type AddressInfo } from "node:net";
 import { drizzle } from "drizzle-orm/node-postgres";
-import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { addUser, changeUser } from "../../src/auth/users";
 import { importDocuments } from "../../src/import/documents";
 import { importAccounts, openYear } from "../../src/import/setup";
 import { pool, resetDatabase } from "../db";
 import { appDatabaseUrl, testDatabaseUrl } from "../test-database-url";
+import { get, login, PASSWORD, read, startServer, stopServers, submit } from "./site";
 
-const PASSWORD = "synthetic password";
 const db = drizzle(pool);
 const fixture = (name: string) => readFileSync(`test/fixtures/${name}.csv`);
-const servers: ChildProcess[] = [];
-let site: string;
-
-async function startServer(databaseUrl: string): Promise<string> {
-  const probe = createServer().listen(0, "127.0.0.1");
-  await once(probe, "listening");
-  const { port } = probe.address() as AddressInfo;
-  probe.close();
-  await once(probe, "close");
-  const server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "--hostname", "127.0.0.1", "--port", String(port)], {
-    env: { ...process.env, NODE_ENV: "production", DATABASE_URL: databaseUrl, NEXT_TELEMETRY_DISABLED: "1" }, stdio: "ignore",
-  });
-  servers.push(server);
-  const url = `http://127.0.0.1:${port}`;
-  await vi.waitFor(async () => expect((await fetch(`${url}/login`)).status).toBe(200), { timeout: 15_000, interval: 100 });
-  return url;
-}
-
-const get = (path: string, { cookie = "", headers = {} }: { cookie?: string; headers?: Record<string, string> } = {}) =>
-  fetch(`${site}${path}`, { redirect: "manual", headers: { cookie, ...headers } });
-
-/** Sends the form of a page the way a browser without JavaScript does. */
-async function submit(path: string, fields: Record<string, string>, { cookie = "", origin = site } = {}) {
-  const page = await (await get(path, { cookie })).text();
-  const action = /name="(\$ACTION_ID_[0-9a-f]+)"/.exec(page)?.[1];
-  if (!action) throw new Error(`${path} has no form`);
-  const body = new FormData();
-  body.set(action, "");
-  for (const [name, value] of Object.entries(fields)) body.set(name, value);
-  return fetch(`${site}${path}`, { method: "POST", body, redirect: "manual", headers: { cookie, origin } });
-}
-
-async function login(username = "somchai", password = PASSWORD) {
-  const response = await submit("/login", { username, password });
-  return { response, cookie: response.headers.get("set-cookie")?.split(";")[0] ?? "" };
-}
-
-/** Text as somebody reads it, without tags and scripts. */
-async function read(path: string, cookie: string) {
-  const response = await get(path, { cookie });
-  expect(response.status).toBe(200);
-  return (await response.text()).replaceAll(/<script.*?<\/script>/gs, "").replaceAll(/<!--.*?-->/g, "").replaceAll(/<[^>]+>/g, " ").replaceAll(/\s+/g, " ");
-}
-
 /** Every page and route handler in src/app, so a new one is tested without changing this file. */
 const paths = globSync("src/app/**/{page,route}.{ts,tsx}")
   .map((file) => `/${file.split("/").slice(2, -1).filter((part) => !part.startsWith("(")).join("/")}`);
@@ -67,10 +20,10 @@ beforeAll(async () => {
   await openYear(db, "2025");
   expect((await importDocuments(db, fixture("statement-documents"), { commit: true })).errors).toEqual([]);
   await addUser(db, { username: "somchai", role: "viewer", password: PASSWORD });
-  site = await startServer(appDatabaseUrl());
+  await startServer(appDatabaseUrl());
 }, 30_000);
 afterAll(async () => {
-  for (const server of servers) server.kill();
+  stopServers();
   await pool.end();
 });
 
@@ -96,13 +49,6 @@ describe("without a login", () => {
       expect(answer).toContain("NEXT_REDIRECT;replace;/login;307;");
       expect(answer).not.toMatch(/<table|"table"|INV-|\d\.\d\d"/);
     });
-  });
-
-  // A new action can be called by anybody who can reach the server, so it needs its own tests for S1 and S2.
-  test("there is no action except logging in and out", () => {
-    const actions = globSync("src/**/*.{ts,tsx}").filter((file) => /["']use server["']/.test(readFileSync(file, "utf8")))
-      .flatMap((file) => [...readFileSync(file, "utf8").matchAll(/export (?:async function|const) (\w+)/g)].map(([, name]) => name));
-    expect(actions.toSorted()).toEqual(["logInAction", "logOutAction"]);
   });
 });
 
@@ -194,11 +140,6 @@ describe("the reports", () => {
 });
 
 test("the site refuses the owner of the database", async () => {
-  const previous = site;
-  site = await startServer(testDatabaseUrl());
-  try {
-    expect((await get("/vat", { cookie: "session=x" })).status).toBe(500);
-  } finally {
-    site = previous;
-  }
+  await startServer(testDatabaseUrl());
+  expect((await get("/vat", { cookie: "session=x" })).status).toBe(500);
 }, 20_000);

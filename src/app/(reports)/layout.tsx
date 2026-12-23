@@ -13,7 +13,7 @@ export default async function ReportsLayout({ children }: { children: ReactNode 
     <div className="book">
       <aside>
         <p className="name">ระบบบัญชีต้นแบบ</p>
-        <Nav />
+        <Nav canSave={user?.role === "editor"} />
         <form action={logOutAction} className="who">
           <p>{user?.username}<small>{user?.role === "editor" ? "บันทึกได้" : "ดูอย่างเดียว"}</small></p>
           <button>ออกจากระบบ</button>

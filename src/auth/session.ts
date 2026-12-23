@@ -18,7 +18,7 @@ const hashOf = (token: string) => createHash("sha256").update(token).digest("hex
 const fromNow = (amount: number, unit: "minutes" | "hours") => sql`now() + ${`${amount} ${unit}`}::interval`;
 
 /** Tells the audit log who does the rest of the transaction. */
-const actAs = (tx: Db, userId: number) => tx.execute(sql`SELECT set_config('app.user_id', ${String(userId)}, true)`);
+export const actAs = (tx: Db, userId: number) => tx.execute(sql`SELECT set_config('app.user_id', ${String(userId)}, true)`);
 
 /** Starts a session, or returns nothing. It does not say why, so nobody can find out which names exist. */
 export async function login(db: Db, username: string, password: string): Promise<{ token: string } | undefined> {
