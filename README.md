@@ -46,7 +46,7 @@ npm run demo
 ## สถาปัตยกรรม
 
 ```mermaid
-flowchart LR
+flowchart TB
   browser[Browser] --> web[Next.js<br/>ตรวจ session และ role]
   terminal[Terminal] --> cli[คำสั่ง npm]
   web --> core

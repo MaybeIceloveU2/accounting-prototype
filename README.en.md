@@ -48,7 +48,7 @@ So this project does not start by replacing the old program. It posts the same s
 ## Architecture
 
 ```mermaid
-flowchart LR
+flowchart TB
   browser[Browser] --> web[Next.js<br/>checks session and role]
   terminal[Terminal] --> cli[npm commands]
   web --> core
