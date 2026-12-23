@@ -13,6 +13,7 @@
     "lint": "eslint . --max-warnings=0",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
+    "test:web": "next build && vitest run --config vitest.web.config.ts",
     "db:generate": "drizzle-kit generate",
     "import": "node --env-file-if-exists=.env src/import/cli.ts",
     "reconcile": "node --env-file-if-exists=.env src/reconcile/cli.ts",

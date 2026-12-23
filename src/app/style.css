@@ -1,0 +1,107 @@
+/* A Thai account book: a cloth cover, pale green bands, and a double line under a final total. */
+:root {
+  --page: #fdfefd;
+  --band: #edf5ef;
+  --rule: #b9d1c2;
+  --ink: #15251d;
+  --soft: #4d6357;
+  --cover: #17493a;
+  --cover-ink: #e6f2ea;
+  --red: #b3261e;
+  font: 16px/1.55 "Sukhumvit Set", "Noto Sans Thai", "Leelawadee UI", Thonburi, sans-serif;
+  color: var(--ink);
+  background: var(--page);
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+h1 { margin: 0; font-size: 1.75rem; line-height: 1.3; }
+h2 { margin: 2.5rem 0 0.5rem; font-size: 1.15rem; }
+code { font-size: 0.9em; overflow-wrap: anywhere; }
+small { display: block; color: var(--soft); font-size: 0.8125rem; }
+:focus-visible { outline: 3px solid #e0a100; outline-offset: 2px; }
+
+button, input, select {
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--soft);
+  border-radius: 4px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+}
+button { border-color: var(--cover); background: var(--cover); color: #fff; font-weight: 600; cursor: pointer; }
+button:hover { background: #0f3529; }
+label { display: grid; gap: 0.25rem; color: var(--soft); font-size: 0.875rem; }
+label > * { color: var(--ink); font-size: 1rem; }
+
+.book { display: grid; grid-template-columns: 15rem minmax(0, 1fr); min-height: 100vh; }
+.book > aside {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  padding: 1.5rem 0 1.5rem 1.25rem;
+  overflow-y: auto;
+  background: var(--cover);
+  color: var(--cover-ink);
+}
+.book > main { max-width: 64rem; padding: 2rem 2.5rem 4rem; }
+.name { margin: 0 0 1.5rem; font-weight: 700; }
+
+/* The open report is a tab that joins the page. */
+nav { display: grid; }
+nav a { padding: 0.55rem 0.9rem; border-radius: 4px 0 0 4px; color: inherit; text-decoration: none; }
+nav a:hover { background: #22594a; }
+nav a[aria-current] { background: var(--page); color: var(--ink); font-weight: 600; }
+.who { margin: auto 1.25rem 0 0; padding-top: 1.5rem; }
+.who p { margin: 0 0 0.75rem; overflow-wrap: anywhere; }
+.who small { color: inherit; }
+.who button { width: 100%; border-color: var(--cover-ink); }
+
+.report-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 1rem; margin-bottom: 1.5rem; }
+.months { display: flex; flex-wrap: wrap; align-items: end; gap: 0.75rem; }
+
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: 0.45rem 0.75rem; text-align: left; vertical-align: top; }
+thead th { border-bottom: 2px solid var(--cover); color: var(--soft); font-size: 0.875rem; font-weight: 600; }
+tbody tr:nth-child(even) { background: var(--band); }
+.code, .date, .number { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.code { width: 6rem; }
+.amount { width: 9rem; border-left: 1px solid var(--rule); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.negative { color: var(--red); }
+.group th { padding-top: 1.5rem; background: var(--page); font-size: 1.05rem; }
+.total th, .total .amount { border-top: 1px solid var(--ink); background: var(--page); font-weight: 600; }
+.grand .amount { border-bottom: 4px double var(--ink); }
+.empty, .note { color: var(--soft); }
+.void { margin-left: 0.5rem; color: var(--red); font-size: 0.8125rem; }
+.warning { color: var(--red); }
+.alert { margin: 1rem 0; padding: 0.75rem 1rem; border-left: 4px solid var(--red); background: #fdeeec; }
+
+.alone { width: min(100% - 2rem, 22rem); margin: 18vh auto 0; }
+.login { display: grid; gap: 1rem; margin-top: 1.5rem; }
+.login .alert { margin: 0; }
+
+@media (max-width: 50rem) {
+  .book { display: block; }
+  .book > aside { position: static; height: auto; padding: 1rem; }
+  .book > main { padding: 1.5rem 1rem 3rem; }
+  .name { margin-bottom: 0.75rem; }
+  nav { grid-template-columns: 1fr 1fr; gap: 0.25rem; }
+  nav a { border-radius: 4px; }
+  .who { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: 0; padding-top: 1rem; }
+  .who p { margin: 0; }
+  .who button { width: auto; }
+  .amount { width: auto; }
+}
+
+@media print {
+  .book { display: block; }
+  .book > aside, .months button { display: none; }
+  .book > main { max-width: none; padding: 0; }
+  .months select { border: 0; appearance: none; }
+  thead { display: table-header-group; }
+  tr { break-inside: avoid; }
+}
