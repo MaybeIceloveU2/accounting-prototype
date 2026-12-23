@@ -34,6 +34,22 @@ The app and its commands use the role `accounting_app` in `DATABASE_URL`. It can
 `OWNER_DATABASE_URL` is the owner of the database. Only migrations, backups and managing users need it.
 If you have a `.env` from an earlier version, compare it with `.env.example` and add what is missing.
 
+## Demo app (macOS)
+
+The app has its own window, and brings its own database and Node.js. Whoever uses it needs no Docker, no Node.js and no source code.
+It only has invented data for now, and it only runs on the kind of Mac that built it. **Do not enter real data**, because the app has no backup yet.
+
+```bash
+npm run app:build
+```
+
+This makes a `.zip` file in `dist`. Unpack it and drag **Accounting Demo** to Applications.
+`npm run app` opens the app from the source code, without making a file.
+
+- The app has no signature from Apple. macOS refuses to open a downloaded copy the first time. Go to System Settings > Privacy & Security and click Open Anyway.
+- The menu **ไฟล์ตัวอย่าง** (sample files) opens the files to try on the import page.
+- The data and the log are in `~/Library/Application Support/Accounting Demo`. To start again, quit the app and delete this folder.
+
 ## Commands
 
 | Command | What it does |
@@ -41,6 +57,8 @@ If you have a `.env` from an earlier version, compare it with `.env.example` and
 | `npm run build` | Makes the production build. Run it again when the code changes |
 | `npm start` | Opens the site from the last build |
 | `npm run user -- <command>` | Manages users, see Users |
+| `npm run app` | Builds the site and opens the demo app from the source code |
+| `npm run app:build` | Makes a `.zip` file of the demo app, see Demo app |
 | `npm run demo` | Opens the demo, with invented data in a separate database |
 | `npm run demo:reset` | Deletes the database of the demo, to start again |
 | `npm run dev` | Opens the site in development mode |

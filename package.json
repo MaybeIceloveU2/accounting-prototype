@@ -3,6 +3,8 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "productName": "Accounting Demo",
+  "main": "src/desktop/main.ts",
   "engines": {
     "node": ">=24.15.0 <25"
   },
@@ -14,6 +16,8 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "test:web": "next build && vitest run --config vitest.web.config.ts",
+    "app": "next build && electron .",
+    "app:build": "next build && node src/desktop/build.ts",
     "demo": "docker compose -f demo/compose.yaml up -d --wait && next build && node src/demo/cli.ts",
     "demo:reset": "docker compose -f demo/compose.yaml down --volumes",
     "db:generate": "drizzle-kit generate",
@@ -42,6 +46,8 @@
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "drizzle-kit": "0.31.11",
+    "electron": "45.8.2",
+    "embedded-postgres": "17.12.0-beta.19",
     "eslint": "10.17.0",
     "eslint-plugin-react-hooks": "7.1.1",
     "typescript": "6.0.3",

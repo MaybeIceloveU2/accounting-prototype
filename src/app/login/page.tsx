@@ -1,3 +1,4 @@
+import { DEMO_PASSWORD, DEMO_USERS } from "../../demo/users.ts";
 import { logInAction } from "../../web/actions.ts";
 import type { Query } from "../../web/months.ts";
 
@@ -14,6 +15,11 @@ export default async function LoginPage({ searchParams }: { searchParams: Query 
         <label>รหัสผ่าน<input name="password" type="password" autoComplete="current-password" required /></label>
         <button>เข้าสู่ระบบ</button>
       </form>
+      {process.env.DEMO && (
+        <p>
+          ข้อมูลทั้งหมดสมมติขึ้น ลองเข้าด้วย {DEMO_USERS.map(({ username, role }) => `${username} (${role === "editor" ? "บันทึกได้" : "ดูอย่างเดียว"})`).join(" หรือ ")} รหัสผ่าน <code>{DEMO_PASSWORD}</code>
+        </p>
+      )}
     </main>
   );
 }
