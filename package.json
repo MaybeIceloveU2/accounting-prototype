@@ -14,6 +14,8 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "test:web": "next build && vitest run --config vitest.web.config.ts",
+    "demo": "docker compose -f demo/compose.yaml up -d --wait && next build && node src/demo/cli.ts",
+    "demo:reset": "docker compose -f demo/compose.yaml down --volumes",
     "db:generate": "drizzle-kit generate",
     "import": "node --env-file-if-exists=.env src/import/cli.ts",
     "reconcile": "node --env-file-if-exists=.env src/reconcile/cli.ts",

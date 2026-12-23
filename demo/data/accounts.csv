@@ -1,0 +1,21 @@
+code,name,type,role
+1000,ธนาคาร,asset,
+1100,ลูกหนี้,asset,receivable
+1200,ภาษีซื้อ,asset,input_vat
+1300,ภาษีถูกหัก ณ ที่จ่าย,asset,withheld_by_customers
+1500,อุปกรณ์สำนักงาน,asset,
+1590,ค่าเสื่อมราคาสะสม,asset,
+2000,เจ้าหนี้,liability,payable
+2100,ภาษีขาย,liability,output_vat
+2200,ภาษีหัก ณ ที่จ่ายค้างนำส่ง,liability,withheld_from_vendors
+3000,ทุน,equity,
+3100,กำไรสะสม,equity,retained_earnings
+3900,พักยอดยกมา,equity,opening_balance
+4000,รายได้ค่าบริการ,revenue,
+4100,ส่วนลด,revenue,
+5100,ค่าจ้างผู้รับเหมา,expense,
+5200,ค่าเช่า,expense,
+5300,เงินเดือน,expense,
+5400,ค่าไฟฟ้า,expense,
+5500,ค่าเสื่อมราคา,expense,
+5600,ค่าวัสดุ,expense,
