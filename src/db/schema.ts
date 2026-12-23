@@ -1,10 +1,10 @@
 import { sql } from "drizzle-orm";
 import {
-  bigint, boolean, check, date, foreignKey, index, integer, numeric, pgEnum, pgTable, primaryKey, smallint, text, timestamp,
+  bigint, boolean, check, date, foreignKey, index, integer, jsonb, numeric, pgEnum, pgTable, primaryKey, smallint, text, timestamp,
   unique, uniqueIndex, type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 
-// Rules that need triggers are in the custom migrations, drizzle/0002 to 0004, 0006, 0009, 0012, 0014 to 0016.
+// Rules that need triggers are in the custom migrations, drizzle/0002 to 0004, 0006, 0009, 0012, 0014 to 0016, 0018.
 
 export const accountType = pgEnum("account_type", ["asset", "liability", "equity", "revenue", "expense"]);
 
@@ -16,6 +16,8 @@ export const controlRole = pgEnum("control_role", [
 export const documentKind = pgEnum("document_kind", ["invoice", "credit_note", "expense", "receipt", "payment"]);
 
 export const differenceCause = pgEnum("difference_cause", ["our_error", "their_error", "timing", "method"]);
+
+export const userRole = pgEnum("user_role", ["viewer", "editor"]);
 
 export const taxKind = pgEnum("tax_kind", ["vat", "withholding"]);
 
@@ -140,3 +142,33 @@ export const taxRates = pgTable("tax_rates", {
   check("tax_rates_rate", sql`${t.rate} > 0 and ${t.rate} <= 100`),
   check("tax_rates_dates", sql`${t.validTo} >= ${t.validFrom}`),
 ]);
+
+/** Users are disabled and never deleted, because the audit log refers to them. */
+export const users = pgTable("users", {
+  id: integer().primaryKey().generatedAlwaysAsIdentity(),
+  username: text().notNull().unique(),
+  passwordHash: text("password_hash").notNull(),
+  /** A viewer reads reports. An editor can also save. */
+  role: userRole().notNull(),
+  disabledAt: timestamp("disabled_at", { withTimezone: true }),
+  failedLogins: smallint("failed_logins").notNull().default(0),
+  lockedUntil: timestamp("locked_until", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [check("users_username", sql`${t.username} ~ '^[a-z0-9._-]{2,32}$'`)]);
+
+export const sessions = pgTable("sessions", {
+  /** Whoever reads the database or a backup cannot log in with it. */
+  tokenHash: text("token_hash").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+}, (t) => [index("sessions_user_id_index").on(t.userId)]);
+
+/** Only triggers write here, so the app cannot leave anything out or change it. */
+export const auditLog = pgTable("audit_log", {
+  id: bigint({ mode: "bigint" }).primaryKey().generatedAlwaysAsIdentity(),
+  at: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  /** Null for a command on this computer, and for a login that failed. */
+  userId: integer("user_id").references(() => users.id),
+  action: text().notNull(),
+  record: jsonb().notNull(),
+});

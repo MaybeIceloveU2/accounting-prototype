@@ -13,11 +13,13 @@
     "lint": "eslint . --max-warnings=0",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
+    "test:web": "next build && vitest run --config vitest.web.config.ts",
     "db:generate": "drizzle-kit generate",
     "import": "node --env-file-if-exists=.env src/import/cli.ts",
     "reconcile": "node --env-file-if-exists=.env src/reconcile/cli.ts",
     "report": "node --env-file-if-exists=.env src/report/cli.ts",
     "close": "node --env-file-if-exists=.env src/close/cli.ts",
+    "user": "node --env-file-if-exists=.env src/auth/cli.ts",
     "backup": "node --env-file-if-exists=.env src/backup/cli.ts",
     "restore-check": "node --env-file-if-exists=.env src/backup/cli.ts check",
     "db:migrate": "drizzle-kit migrate && node --env-file-if-exists=.env src/db/app-role.ts"

@@ -1,7 +1,6 @@
-import { sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import pg from "pg";
-import { APP_ROLE } from "./db/app-role.ts";
+import { refuseOwner } from "./db/role-check.ts";
 import type { Db } from "./ledger.ts";
 
 export function fail(message: string) {
@@ -9,17 +8,13 @@ export function fail(message: string) {
   process.exitCode = 1;
 }
 
-/** Runs a command line tool against DATABASE_URL and always closes the connection. */
-export async function withDatabase(work: (db: Db) => Promise<void>): Promise<void> {
-  if (!process.env.DATABASE_URL) return fail("DATABASE_URL is not set");
-  const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+/** Runs a command line tool against the database of a setting, and always closes the connection. */
+async function connect(setting: "DATABASE_URL" | "OWNER_DATABASE_URL", work: (db: Db) => Promise<void>): Promise<void> {
+  const connectionString = process.env[setting];
+  if (!connectionString) return fail(`${setting} is not set`);
+  const pool = new pg.Pool({ connectionString });
   try {
-    const db = drizzle(pool);
-    const { rows: [table] } = await db.execute<{ owned: boolean }>(sql`
-      SELECT pg_has_role(relowner, 'MEMBER') AS owned FROM pg_class WHERE oid = to_regclass('public.journal_entries')`);
-    // The owner can switch off the triggers that protect the ledger.
-    if (table?.owned) throw new Error(`DATABASE_URL must use the role ${APP_ROLE}, not the owner of the database`);
-    await work(db);
+    await work(drizzle(pool));
   } catch (error) {
     // Drizzle puts the query and its values in the message, so show only the cause.
     const { message, cause } = error as Error;
@@ -28,3 +23,12 @@ export async function withDatabase(work: (db: Db) => Promise<void>): Promise<voi
     await pool.end();
   }
 }
+
+export const withDatabase = (work: (db: Db) => Promise<void>): Promise<void> =>
+  connect("DATABASE_URL", async (db) => {
+    await refuseOwner(db);
+    await work(db);
+  });
+
+/** Only for managing users, which the role of the app may not do. */
+export const withOwnerDatabase = (work: (db: Db) => Promise<void>): Promise<void> => connect("OWNER_DATABASE_URL", work);

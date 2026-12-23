@@ -60,14 +60,17 @@ describe("the role of the app", () => {
     const readAndAdd = "INSERT SELECT";
     expect(rows).toEqual([
       { table: "accounts", privileges: readAndAdd, updates: null },
+      { table: "audit_log", privileges: null, updates: null },
       { table: "documents", privileges: readAndAdd, updates: "id" },
       { table: "journal_entries", privileges: "INSERT MAINTAIN SELECT", updates: null },
       { table: "journal_lines", privileges: readAndAdd, updates: null },
       { table: "partners", privileges: readAndAdd, updates: "id" },
       { table: "periods", privileges: readAndAdd, updates: "closed_at" },
       { table: "reconciliation_notes", privileges: readAndAdd, updates: null },
+      { table: "sessions", privileges: "DELETE INSERT SELECT", updates: null },
       { table: "settlements", privileges: readAndAdd, updates: null },
       { table: "tax_rates", privileges: "DELETE INSERT SELECT", updates: null },
+      { table: "users", privileges: "SELECT", updates: "failed_logins locked_until" },
     ]);
   });
 
