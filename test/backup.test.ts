@@ -132,7 +132,8 @@ test("refuses a key that is easy to guess", async () => {
 
 describe("restoring a backup", () => {
   beforeEach(async () => { await pool.query(`CREATE DATABASE ${emptyName}`); });
-  afterEach(async () => { await pool.query(`DROP DATABASE ${emptyName} WITH (FORCE)`); });
+  // A pool ends before its connections have closed. Without FORCE, the drop waits for them instead of breaking them.
+  afterEach(async () => { await pool.query(`DROP DATABASE ${emptyName}`); });
 
   test("brings back the balances and the rules", async () => {
     const file = await createBackup(owner, folder, KEY);
