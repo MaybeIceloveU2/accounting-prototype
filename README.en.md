@@ -23,6 +23,7 @@ Open <http://localhost:3100> and log in as `malee` (can save) or `somchai` (can 
 
 - One invoice of March 2026 (มีนาคม 2569) has VAT that is wrong by 0.01. The VAT page, ภาษีมูลค่าเพิ่ม, warns about it.
 - On the import page, นำเข้าไฟล์, check `demo/try/documents-with-errors.csv` to see the errors by line. Use `demo/try/documents.csv` to save something.
+- On macOS, `npm run app:build` makes an app with its own window, which runs without Docker. See the [user guide](docs/USAGE.en.md).
 - Ctrl+C stops the site. `npm run demo:reset` deletes the data of the demo and stops its database.
 
 All data is invented. The demo has its own database, passwords, port and volume, and refuses to work with any other database.

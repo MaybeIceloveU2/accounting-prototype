@@ -10,10 +10,7 @@ import { importJournal } from "../import/journal.ts";
 import { importRates } from "../import/rates.ts";
 import { importAccounts, importOpening, openYear } from "../import/setup.ts";
 import { closePeriod, type Db } from "../ledger.ts";
-
-/** Everybody can read this password, so the demo holds nothing but invented data and only this computer can open it. */
-export const DEMO_PASSWORD = "demo password";
-export const DEMO_USERS = [{ username: "malee", role: "editor" }, { username: "somchai", role: "viewer" }] as const;
+import { DEMO_PASSWORD, DEMO_USERS } from "./users.ts";
 
 const MARK = "Invented data, made by npm run demo";
 
@@ -39,7 +36,7 @@ async function fill(db: Db): Promise<void> {
 }
 
 /**
- * Fills an empty database with the demo, or leaves an earlier demo as it is. It never deletes anything,
+ * Fills an empty database with the demo, or gives an earlier demo the migrations it does not have yet. It never deletes anything,
  * and refuses every other database, because invented entries could not be removed from a real ledger.
  */
 export async function prepareDemo(ownerUrl: string, appUrl: string): Promise<void> {
@@ -52,10 +49,10 @@ export async function prepareDemo(ownerUrl: string, appUrl: string): Promise<voi
       FROM pg_database WHERE datname = current_database()`);
     const { name, mark, is_empty: isEmpty } = found!;
     if (!name.endsWith("_demo")) throw new Error(`${name} is not a demo database`);
-    if (mark === MARK) return;
-    if (!isEmpty) throw new Error(`${name} was not made by the demo, or making it was interrupted. Start again with: npm run demo:reset`);
+    if (mark !== MARK && !isEmpty) throw new Error(`${name} was not made by the demo, or making it was interrupted. Start again with: npm run demo:reset`);
 
     await migrate(db, { migrationsFolder: "drizzle" });
+    if (mark === MARK) return;
     await setAppPassword(ownerUrl, appUrl);
     await fill(db);
     await db.execute(sql.raw(`COMMENT ON DATABASE ${pg.escapeIdentifier(name)} IS ${pg.escapeLiteral(MARK)}`));

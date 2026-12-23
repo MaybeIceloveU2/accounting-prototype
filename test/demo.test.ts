@@ -56,6 +56,14 @@ test("fills an empty database once, and keeps what a visitor saved", async () =>
   expect(await importDocuments(db, readFileSync("demo/try/documents.csv"), { commit: false })).toMatchObject({ saved: 0, skipped: 3 });
 }, 20_000);
 
+test("gives an earlier demo the migrations that came later", async () => {
+  await prepareDemo(owner, appDatabaseUrl());
+  const remove = "DELETE FROM drizzle.__drizzle_migrations WHERE id = (SELECT max(id) FROM drizzle.__drizzle_migrations)";
+  await demo.query(remove);
+  // The last migration was already applied, so running it again shows that it was found to be missing.
+  await expect(prepareDemo(owner, appDatabaseUrl())).rejects.toThrow("Failed query");
+}, 20_000);
+
 // Worked out by hand from the files in demo/data.
 test("has data in which every report agrees, with examples of warnings and errors", async () => {
   await prepareDemo(owner, appDatabaseUrl());
