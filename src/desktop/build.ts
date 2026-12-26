@@ -4,6 +4,7 @@ import { chmodSync, cpSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rea
 import { stripTypeScriptTypes } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { licensesOf, packagesWithoutLicense, saveLicenses } from "./licenses.ts";
 
 if (process.platform !== "darwin") throw new Error("npm run app:build only works on macOS");
 
@@ -39,6 +40,10 @@ function keepOneProcessor(file: string): void {
 function copyPostgres(): void {
   const target = join(resources, "postgres");
   copy(`node_modules/@embedded-postgres/darwin-${process.arch}/native`, target);
+  // The app does not use these, and they are not part of PostgreSQL. They would only need more licenses.
+  for (const path of readdirSync(target, { recursive: true, encoding: "utf8" })) {
+    if (/\/(lib(edit|uuid)\.|[^/]*(system_stats|plugin_debugger|pldbgapi))[^/]*$/.test(path)) rmSync(join(target, path));
+  }
   const kept = new Map<string, string>();
   for (const name of readdirSync(join(target, "lib")).sort((a, b) => b.length - a.length)) {
     const path = join(target, "lib", name);
@@ -56,6 +61,14 @@ function copyPostgres(): void {
     chmodSync(file, 0o755);
     run("codesign", "--force", "--sign", "-", file);
   }
+}
+
+async function addLicenses(): Promise<void> {
+  const target = join(resources, "licenses");
+  const libraries = readdirSync(join(resources, "postgres/lib"), { withFileTypes: true }).filter((file) => file.isFile()).map(({ name }) => name);
+  await saveLicenses(licensesOf(libraries, packagesWithoutLicense(join(resources, "app/node_modules"))), target);
+  copy("node_modules/electron/dist/LICENSE", join(target, "Electron.txt"));
+  copy("node_modules/electron/dist/LICENSES.chromium.html", join(target, "Chromium.html"));
 }
 
 function makeIcon(): void {
@@ -89,7 +102,7 @@ try {
   // The one that runs this script, which .nvmrc pins. It keeps the signature of the Node.js project.
   copy(process.execPath, join(resources, "node"));
   keepOneProcessor(join(resources, "node"));
-  for (const name of ["LICENSE", "LICENSES.chromium.html"]) copy(`node_modules/electron/dist/${name}`, join(resources, `electron-${name}`));
+  await addLicenses();
   makeIcon();
   nameApp();
   // No Apple certificate, so macOS asks whoever downloads the app to allow it once.
