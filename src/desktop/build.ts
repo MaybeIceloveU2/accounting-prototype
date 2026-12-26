@@ -12,7 +12,7 @@ if (!isWindows && process.platform !== "darwin") throw new Error("npm run app:bu
 const { productName, version } = JSON.parse(readFileSync("package.json", "utf8")) as { productName: string; version: string };
 const run = (command: string, ...args: string[]) => execFileSync(command, args, { encoding: "utf8", stdio: "pipe" });
 /** Keeps links as they are. The frameworks of Electron do not work without them. */
-const copy = (from: string, to: string, filter?: (path: string) => boolean) => cpSync(from, to, { recursive: true, verbatimSymlinks: true, filter });
+const copy = (from: string, to: string) => cpSync(from, to, { recursive: true, verbatimSymlinks: true });
 /** Every path in a folder, from that folder, with "/" also on Windows. */
 const pathsIn = (folder: string) => readdirSync(folder, { recursive: true, encoding: "utf8" }).map((path) => path.replaceAll("\\", "/"));
 
@@ -26,7 +26,8 @@ function copyProject(): void {
   const project = join(resources, "app");
   mkdirSync(project);
   for (const path of ["package.json", "package-lock.json", "src", "drizzle", "demo/data", "demo/try", "docs/tax-rates.csv"]) copy(path, join(project, path));
-  copy(".next", join(project, ".next"), (path) => !/^\.next\/(cache|dev|types)(\/|$)/.test(path.replaceAll("\\", "/")));
+  // Next.js links to the packages it needs. On Windows, such a link holds the full path of this computer.
+  cpSync(".next", join(project, ".next"), { recursive: true, dereference: true, filter: (path) => !/^\.next\/(cache|dev|types)(\/|$)/.test(path.replaceAll("\\", "/")) });
   // Next.js would download its compiler to read a configuration in TypeScript.
   writeFileSync(join(project, "next.config.mjs"), stripTypeScriptTypes(readFileSync("next.config.ts", "utf8")));
   // Leaves out the compiler of Next.js and its image tools, which are only optional. On Windows, only a shell could start "npm".

@@ -16,8 +16,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { system: mac, runner: macos-26, app: Accounting Demo.app }
-          - { system: windows, runner: windows-2025, app: Accounting Demo }
+          - { system: mac, runner: macos-26 }
+          - { system: windows, runner: windows-2025 }
     name: ${{ matrix.system }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
@@ -36,15 +36,18 @@ jobs:
         run: test "$GITHUB_REF_NAME" = "v$(node -p 'require("./package.json").version')"
       - run: npm ci
       - run: npm run app:build
+      # In a folder with a Thai name, as the one of a user can be.
       - if: runner.os == 'macOS'
-        run: ditto -x -k dist/*.zip "$RUNNER_TEMP/app"
+        run: |
+          ditto -x -k dist/*.zip "$HOME/แอป"
+          echo "DESKTOP_APP=$HOME/แอป/Accounting Demo.app" >> "$GITHUB_ENV"
       - if: runner.os == 'Windows'
         shell: pwsh
-        run: Expand-Archive (Get-Item dist/*.zip) "$env:RUNNER_TEMP/app"
+        run: |
+          Expand-Archive (Get-Item dist/*.zip) "$HOME/แอป"
+          "DESKTOP_APP=$HOME/แอป/Accounting Demo" >> $env:GITHUB_ENV
       - name: Test the packed app
         run: npm run test:app
-        env:
-          DESKTOP_APP: ${{ runner.temp }}/app/${{ matrix.app }}
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: ${{ matrix.system }}
