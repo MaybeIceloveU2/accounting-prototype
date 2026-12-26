@@ -1,22 +1,28 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { once } from "node:events";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import pg from "pg";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { overSocket, withCookies } from "../../src/desktop/forward";
 import { DEMO_PASSWORD } from "../../src/demo/users";
 
 const SITE = "app://accounting";
-const POSTGRES = `node_modules/@embedded-postgres/${process.platform}-${process.arch}/native`;
+/** Set to an "Accounting Demo.app" to test that one instead of the source code. */
+const APP = process.env.DESKTOP_APP && resolve(process.env.DESKTOP_APP);
+const resources = join(APP ?? "", "Contents/Resources");
+const NODE = APP ? join(resources, "node") : process.execPath;
+const PROJECT = APP ? join(resources, "app") : ".";
+const POSTGRES = APP ? join(resources, "postgres") : `node_modules/@embedded-postgres/${process.platform}-${process.arch}/native`;
 let folder: string;
 let data: string;
 let server: { child: ChildProcess; socket: string; output: () => string };
 
 /** Starts the site and its own database the way the window does, but without a window. */
 async function start(): Promise<typeof server> {
-  const child = spawn(process.execPath, ["src/desktop/serve.ts", data, POSTGRES], { stdio: ["ignore", "pipe", "pipe", "ipc"] });
+  const child = spawn(NODE, ["src/desktop/serve.ts", data, POSTGRES], { cwd: PROJECT, stdio: ["ignore", "pipe", "pipe", "ipc"] });
   let output = "";
   for (const stream of [child.stdout!, child.stderr!]) stream.on("data", (text) => { output += String(text); });
   const socket = await Promise.race([
@@ -86,7 +92,7 @@ test("tells a visitor how to log in", async () => {
 test("asks itself over the socket when an action redirects, not whatever listens on a port", async () => {
   const send = open();
   await logIn(send);
-  const { node } = JSON.parse(readFileSync(".next/server/server-reference-manifest.json", "utf8")) as { node: Record<string, { exportedName: string }> };
+  const { node } = JSON.parse(readFileSync(join(PROJECT, ".next/server/server-reference-manifest.json"), "utf8")) as { node: Record<string, { exportedName: string }> };
   const [id] = Object.entries(node).find(([, { exportedName }]) => exportedName === "logOutAction")!;
   const answer = await send(new Request(`${SITE}/trial-balance`, { method: "POST", body: "[]", headers: { origin: SITE, "next-action": id, "content-type": "text/plain" } }));
   expect(answer.headers.get("x-action-redirect")).toContain("/login");
@@ -123,4 +129,30 @@ test("stops its database and leaves nothing behind when the window is gone", asy
   await stop();
   expect(() => process.kill(pid, 0)).toThrow("ESRCH");
   expect(existsSync(dirname(server.socket))).toBe(false);
+});
+
+test.runIf(APP)("the packed app opens its window at the login page, and closes", async () => {
+  const child = spawn(join(APP!, "Contents/MacOS/Accounting Demo"), [`--user-data-dir=${join(folder, "window")}`, "--remote-debugging-port=0"], { stdio: ["ignore", "ignore", "pipe"] });
+  const ended = once(child, "exit");
+  let output = "";
+  child.stderr.on("data", (text) => { output += String(text); });
+  let pages: { url: string }[] = [];
+  for (const end = Date.now() + 60_000; !pages.some(({ url }) => url === `${SITE}/login`); await sleep(200)) {
+    if (Date.now() > end || child.exitCode !== null) {
+      child.kill();
+      throw new Error(`No login page: ${JSON.stringify(pages)}\n${output}`);
+    }
+    const port = /DevTools listening on ws:\/\/127\.0\.0\.1:(\d+)/.exec(output)?.[1];
+    if (port) pages = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json() as typeof pages;
+  }
+  const pid = Number(readFileSync(join(folder, "window/demo/postmaster.pid"), "utf8").split("\n")[0]);
+  process.kill(pid, 0);
+  child.kill();
+  await ended;
+  expect(() => process.kill(pid, 0)).toThrow("ESRCH");
+}, 90_000);
+
+test.runIf(APP)("the packed app has the licenses of what it contains", () => {
+  const names = readdirSync(join(resources, "licenses"));
+  for (const name of ["Node.js.txt", "PostgreSQL.txt", "Electron.txt", "Chromium.html", "libiconv.tar.gz"]) expect(names).toContain(name);
 });

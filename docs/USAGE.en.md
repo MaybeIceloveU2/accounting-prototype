@@ -37,18 +37,24 @@ If you have a `.env` from an earlier version, compare it with `.env.example` and
 ## Demo app (macOS)
 
 The app has its own window, and brings its own database and Node.js. Whoever uses it needs no Docker, no Node.js and no source code.
-It only has invented data for now, and it only runs on the kind of Mac that built it. **Do not enter real data**, because the app has no backup yet.
+It only has invented data for now. **Do not enter real data**, because the app has no backup yet.
 
-```bash
-npm run app:build
-```
+1. Download the `.zip` file from [Releases](https://github.com/MaybeIceloveU2/accounting-prototype/releases). It is for Macs with an Apple processor.
+2. Unpack it and drag **Accounting Demo** to Applications.
+3. Open the app. macOS blocks it the first time, because it has no signature from Apple. Close the warning.
+4. Go to System Settings > Privacy & Security, scroll down to Security and click **Open Anyway**.
 
-This makes a `.zip` file in `dist`. Unpack it and drag **Accounting Demo** to Applications.
-`npm run app` opens the app from the source code, without making a file.
-
-- The app has no signature from Apple. macOS refuses to open a downloaded copy the first time. Go to System Settings > Privacy & Security and click Open Anyway.
 - The menu **ไฟล์ตัวอย่าง** (sample files) opens the files to try on the import page.
 - The data and the log are in `~/Library/Application Support/Accounting Demo`. To start again, quit the app and delete this folder.
+- The licenses of the programs and libraries in the app are in `Contents/Resources/licenses`, and in `app/node_modules` next to it. Right-click the app and choose Show Package Contents.
+
+### Making the file yourself
+
+`npm run app:build` makes a `.zip` file in `dist`, for the kind of Mac that builds it. It needs the internet to fetch the licenses.
+`npm run app` opens the app from the source code, without making a file.
+
+To release a new version, change the number with `npm version <number> --no-git-tag-version` and merge that into `main`. Then push a tag such as `v0.1.0`.
+GitHub builds the app, tests it and puts the file in a draft release. Try that file first, then publish the release yourself.
 
 ## Commands
 
@@ -59,6 +65,7 @@ This makes a `.zip` file in `dist`. Unpack it and drag **Accounting Demo** to Ap
 | `npm run user -- <command>` | Manages users, see Users |
 | `npm run app` | Builds the site and opens the demo app from the source code |
 | `npm run app:build` | Makes a `.zip` file of the demo app, see Demo app |
+| `npm run test:app` | Tests an app that was built. `DESKTOP_APP` says where it is |
 | `npm run demo` | Opens the demo, with invented data in a separate database |
 | `npm run demo:reset` | Deletes the database of the demo, to start again |
 | `npm run dev` | Opens the site in development mode |

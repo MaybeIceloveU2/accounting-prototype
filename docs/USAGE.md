@@ -37,18 +37,24 @@ PostgreSQL ของโปรเจกต์ใช้พอร์ต `5433` เ�
 ## แอป Demo (macOS)
 
 แอปมีหน้าต่างของตัวเอง และมีฐานข้อมูลกับ Node.js ในตัว คนใช้จึงไม่ต้องมี Docker, Node.js หรือโค้ดของโปรเจกต์
-ตอนนี้มีเฉพาะข้อมูลสมมติ และสร้างได้สำหรับ Mac ชนิดเดียวกับเครื่องที่สร้าง **ห้ามใส่ข้อมูลจริง** เพราะแอปยังไม่มี backup
+ตอนนี้มีเฉพาะข้อมูลสมมติ **ห้ามใส่ข้อมูลจริง** เพราะแอปยังไม่มี backup
 
-```bash
-npm run app:build
-```
+1. โหลดไฟล์ `.zip` จาก [Releases](https://github.com/MaybeIceloveU2/accounting-prototype/releases) ใช้ได้กับ Mac ชิป Apple
+2. แตกไฟล์แล้วลาก **Accounting Demo** ไปไว้ใน Applications
+3. เปิดแอป ครั้งแรก macOS จะไม่ยอมเปิดเพราะแอปไม่มีลายเซ็นของ Apple ให้ปิดคำเตือน
+4. ไปที่ System Settings > Privacy & Security เลื่อนลงไปที่ Security แล้วกด **Open Anyway**
 
-ได้ไฟล์ `.zip` ใน `dist` แตกไฟล์แล้วลาก **Accounting Demo** ไปไว้ใน Applications
-ใช้ `npm run app` เพื่อเปิดจากโค้ดโดยไม่สร้างไฟล์
-
-- แอปไม่มีลายเซ็นของ Apple ครั้งแรกที่เปิดไฟล์ที่โหลดมา macOS จะไม่ยอมเปิด ไปที่ System Settings > Privacy & Security แล้วกด Open Anyway
 - ไฟล์สำหรับลองนำเข้าอยู่ในเมนู **ไฟล์ตัวอย่าง**
 - ข้อมูลและ log อยู่ใน `~/Library/Application Support/Accounting Demo` ปิดแอปแล้วลบโฟลเดอร์นี้เพื่อเริ่มใหม่
+- License ของโปรแกรมและ library ในแอปอยู่ที่ `Contents/Resources/licenses` และใน `app/node_modules` ข้างกัน คลิกขวาที่แอปแล้วเลือก Show Package Contents
+
+### สร้างไฟล์เอง
+
+`npm run app:build` สร้างไฟล์ `.zip` ใน `dist` สำหรับ Mac ชนิดเดียวกับเครื่องที่สร้าง ต้องต่ออินเทอร์เน็ตเพื่อโหลด license
+ใช้ `npm run app` เพื่อเปิดจากโค้ดโดยไม่สร้างไฟล์
+
+ถ้าจะออกรุ่นใหม่ ให้แก้เลขรุ่นด้วย `npm version <เลขรุ่น> --no-git-tag-version` แล้ว merge เข้า `main` จากนั้น push tag เช่น `v0.1.0`
+GitHub จะสร้างแอป ทดสอบ และวางไฟล์ใน release แบบ draft ลองเปิดไฟล์นั้นก่อน แล้วกดเผยแพร่เอง
 
 ## คำสั่ง
 
@@ -59,6 +65,7 @@ npm run app:build
 | `npm run user -- <คำสั่ง>` | จัดการผู้ใช้ ดูหัวข้อผู้ใช้ |
 | `npm run app` | build แล้วเปิดแอป Demo จากโค้ด |
 | `npm run app:build` | สร้างไฟล์ `.zip` ของแอป Demo ดูหัวข้อแอป Demo |
+| `npm run test:app` | ทดสอบแอปที่สร้างแล้ว ระบุที่อยู่ของแอปใน `DESKTOP_APP` |
 | `npm run demo` | เปิด demo ด้วยข้อมูลสมมติในฐานข้อมูลแยก |
 | `npm run demo:reset` | ลบฐานข้อมูลของ demo เพื่อเริ่มใหม่ |
 | `npm run dev` | เปิดเว็บแบบ development |
