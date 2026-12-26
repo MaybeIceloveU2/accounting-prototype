@@ -22,7 +22,7 @@ let data: string;
 let server: { child: ChildProcess; socket: string; output: () => string };
 
 /** Starts the site and its own database the way the window does, but without a window. */
-async function start(): Promise<typeof server> {
+async function start(data: string): Promise<typeof server> {
   const child = spawn(NODE, ["src/desktop/serve.ts", data, POSTGRES], { cwd: PROJECT, stdio: ["ignore", "pipe", "pipe", "ipc"] });
   let output = "";
   for (const stream of [child.stdout!, child.stderr!]) stream.on("data", (text) => { output += String(text); });
@@ -32,10 +32,10 @@ async function start(): Promise<typeof server> {
   ]);
   return { child, socket, output: () => output };
 }
-async function stop(signal?: NodeJS.Signals) {
-  const ended = once(server.child, "exit");
-  if (signal) server.child.kill(signal);
-  else server.child.disconnect();
+async function stop(signal?: NodeJS.Signals, { child } = server) {
+  const ended = once(child, "exit");
+  if (signal) child.kill(signal);
+  else child.disconnect();
   await ended;
 }
 const open = () => withCookies((request) => overSocket(server.socket, request));
@@ -73,7 +73,7 @@ beforeAll(async () => {
   writeFileSync(`${data}.unfinished`, "");
   mkdirSync(data);
   writeFileSync(join(data, "PG_VERSION"), "17");
-  server = await start();
+  server = await start(data);
 }, 60_000);
 afterAll(async () => {
   if (server.child.exitCode === null) await stop();
@@ -132,13 +132,13 @@ test("keeps what was saved when it is closed, and when it is killed", async () =
   const before = await query(count);
   expect(before[0].logins).toBeGreaterThan(0);
   await stop();
-  server = await start();
+  server = await start(data);
   expect(await query(count)).toEqual(before);
 
   const [{ pid }] = await query("SELECT pg_backend_pid() AS pid");
   expect(pid).toBeGreaterThan(0);
   await stop("SIGKILL");
-  server = await start();
+  server = await start(data);
   expect(await query(count)).toEqual(before);
 }, 60_000);
 
@@ -147,7 +147,7 @@ test("ignores what a power cut left, even when another program now has that numb
   // This test itself is the other program. PostgreSQL started an hour before the computer did.
   const startedAt = Math.floor(Date.now() / 1000 - uptime() - 3600);
   writeFileSync(join(data, "postmaster.pid"), [process.pid, data, startedAt, 5432, "", "", "", "ready"].join("\n"));
-  server = await start();
+  server = await start(data);
   expect(address().pid).not.toBe(process.pid);
 }, 60_000);
 
@@ -155,8 +155,16 @@ test("still opens a demo that was made before there was a password", async () =>
   await query("ALTER ROLE demo PASSWORD 'demo'; ALTER ROLE accounting_app PASSWORD 'demo'");
   await stop();
   rmSync(join(data, "app-password"));
-  server = await start();
+  server = await start(data);
   expect((await logIn(open())).status).toBe(303);
+}, 60_000);
+
+// The name of the user is part of the path, also in Thai.
+test("works in a folder with a Thai name", async () => {
+  mkdirSync(join(folder, "สมชาย"));
+  const other = await start(join(folder, "สมชาย/demo"));
+  expect((await overSocket(other.socket, new Request(`${SITE}/login`))).status).toBe(200);
+  await stop(undefined, other);
 }, 60_000);
 
 test("stops its database and leaves nothing behind when the window is gone", async () => {
