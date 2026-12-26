@@ -3,12 +3,13 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { closeSync, openSync } from "node:fs";
 import { join } from "node:path";
 import { overSocket, withCookies } from "./forward.ts";
+import { isWindows, postgresFolder } from "./platform.ts";
 
 const SITE = "app://accounting";
 const project = app.getAppPath();
 const inResources = (name: string) => join(process.resourcesPath, name);
-const node = app.isPackaged ? inResources("node") : process.env.npm_node_execpath ?? "node";
-const postgres = app.isPackaged ? inResources("postgres") : join(project, `node_modules/@embedded-postgres/${process.platform}-${process.arch}/native`);
+const node = app.isPackaged ? inResources(isWindows ? "node.exe" : "node") : process.env.npm_node_execpath ?? "node";
+const postgres = app.isPackaged ? inResources("postgres") : join(project, postgresFolder);
 
 let server: ChildProcess | undefined;
 let window: BrowserWindow | undefined;
@@ -24,17 +25,17 @@ function fail(log: string): void {
 function startServer(): Promise<string> {
   const log = join(app.getPath("userData"), "app.log");
   const output = openSync(log, "w");
-  server = spawn(node, ["src/desktop/serve.ts", join(app.getPath("userData"), "demo"), postgres], { cwd: project, stdio: ["ignore", output, output, "ipc"] });
+  server = spawn(node, ["src/desktop/serve.ts", join(app.getPath("userData"), "demo"), postgres], { cwd: project, stdio: ["ignore", output, output, "ipc"], windowsHide: true });
   closeSync(output);
   server.on("error", () => fail(log));
   server.on("exit", () => { if (!isQuitting) fail(log); });
-  // The first start makes the database, which is slow on an old Mac.
+  // The first start makes the database, which is slow on an old computer.
   const tooLong = setTimeout(() => { server?.disconnect(); fail(log); }, 120_000);
   return new Promise((resolve) => server!.once("message", (socket) => { clearTimeout(tooLong); resolve(String(socket)); }));
 }
 
 function openWindow(): void {
-  window = new BrowserWindow({ width: 1200, height: 820, minWidth: 420, minHeight: 480, title: app.name, backgroundColor: "#fdfefd" });
+  window = new BrowserWindow({ width: 1200, height: 820, minWidth: 420, minHeight: 480, title: app.name, icon: join(project, "src/desktop/icon.png"), backgroundColor: "#fdfefd" });
   // The window only ever shows the site.
   window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   window.webContents.on("will-navigate", (event) => { if (new URL(event.url).host !== new URL(SITE).host) event.preventDefault(); });
@@ -43,7 +44,7 @@ function openWindow(): void {
 
 function setMenu(): void {
   Menu.setApplicationMenu(Menu.buildFromTemplate([
-    { role: "appMenu" },
+    { role: isWindows ? "fileMenu" : "appMenu" },
     { role: "editMenu" },
     { label: "มุมมอง", submenu: [{ role: "resetZoom", label: "ขนาดจริง" }, { role: "zoomIn", label: "ขยาย" }, { role: "zoomOut", label: "ย่อ" }] },
     { role: "windowMenu" },

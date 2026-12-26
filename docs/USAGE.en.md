@@ -34,27 +34,37 @@ The app and its commands use the role `accounting_app` in `DATABASE_URL`. It can
 `OWNER_DATABASE_URL` is the owner of the database. Only migrations, backups and managing users need it.
 If you have a `.env` from an earlier version, compare it with `.env.example` and add what is missing.
 
-## Demo app (macOS)
+## Demo app (Mac and Windows)
 
 The app has its own window, and brings its own database and Node.js. Whoever uses it needs no Docker, no Node.js and no source code.
 It only has invented data for now. **Do not enter real data**, because the app has no backup yet.
 
-1. Download the `.zip` file from [Releases](https://github.com/MaybeIceloveU2/accounting-prototype/releases). It is for Macs with an Apple processor.
+Download the `.zip` file from [Releases](https://github.com/MaybeIceloveU2/accounting-prototype/releases).
+
+**Mac with an Apple processor:** the `mac` file.
+
+1. Download the file.
 2. Unpack it and drag **Accounting Demo** to Applications.
 3. Open the app. macOS blocks it the first time, because it has no signature from Apple. Close the warning.
 4. Go to System Settings > Privacy & Security, scroll down to Security and click **Open Anyway**.
 
+**Windows 11:** the `windows` file.
+
+1. Right-click the downloaded file, choose Extract All, and unpack it where you want to keep the app. The app does not work from inside the `.zip` file.
+2. Open **Accounting Demo.exe** in the new folder.
+3. If Windows shows a blue warning, because the app has no certificate, click **More info** and then **Run anyway**.
+
 - The menu **ไฟล์ตัวอย่าง** (sample files) opens the files to try on the import page.
-- The data and the log are in `~/Library/Application Support/Accounting Demo`. To start again, quit the app and delete this folder.
-- The licenses of the programs and libraries in the app are in `Contents/Resources/licenses`, and in `app/node_modules` next to it. Right-click the app and choose Show Package Contents.
+- The data and the log are in `~/Library/Application Support/Accounting Demo`, or `%APPDATA%\Accounting Demo` on Windows. To start again, quit the app and delete this folder.
+- The licenses of the programs and libraries in the app are in `resources/licenses`, and in `app/node_modules` next to it. On a Mac, right-click the app, choose Show Package Contents and open `Contents`.
 
 ### Making the file yourself
 
-`npm run app:build` makes a `.zip` file in `dist`, for the kind of Mac that builds it. It needs the internet to fetch the licenses.
+`npm run app:build` makes a `.zip` file in `dist`, for the kind of computer that builds it. It needs the internet to fetch the licenses, and on Windows also Visual Studio with the C++ tools.
 `npm run app` opens the app from the source code, without making a file.
 
-To release a new version, change the number with `npm version <number> --no-git-tag-version` and merge that into `main`. Then push a tag such as `v0.1.0`.
-GitHub builds the app, tests it and puts the file in a draft release. Try that file first, then publish the release yourself.
+To release a new version, change the number with `npm version <number> --no-git-tag-version` and merge that into `main`. Then push a tag such as `v0.2.0`.
+GitHub builds the app for Mac and Windows, tests it and puts the files in a draft release. Try the files first, then publish the release yourself.
 
 ## Commands
 

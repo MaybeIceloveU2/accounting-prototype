@@ -28,6 +28,10 @@ test("finds the packages that come without the text of their license", () => {
 test("gives the licenses for the libraries of PostgreSQL and for packages without one", () => {
   const names = licensesOf(["libssl.3.dylib", "libcrypto.3.dylib", "libpq.5.dylib"], ["drizzle-orm"]).map(({ name }) => name);
   expect(names).toEqual(["Node.js", "PostgreSQL", "OpenSSL", "drizzle-orm"]);
+  // The names are different on Windows, and some of the versions too.
+  const windows = licensesOf(["icuuc67.dll", "libintl-9.dll", "libiconv-2.dll", "libssl-3-x64.dll", "zlib1.dll", "msvcp140.dll"], []);
+  expect(windows.map(({ name }) => name)).toEqual(["Node.js", "PostgreSQL", "ICU", "gettext", "libiconv", "OpenSSL", "zlib", "Microsoft Visual C++ Runtime"]);
+  expect(windows.find(({ name }) => name === "ICU")!.url).toContain("release-67-1");
 });
 
 test("stops when nobody has looked up a license", () => {

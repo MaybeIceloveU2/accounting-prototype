@@ -1,21 +1,22 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { once } from "node:events";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { tmpdir, uptime } from "node:os";
+import { join, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import pg from "pg";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { overSocket, withCookies } from "../../src/desktop/forward";
+import { isWindows, postgresFolder } from "../../src/desktop/platform";
 import { DEMO_PASSWORD } from "../../src/demo/users";
 
 const SITE = "app://accounting";
-/** Set to an "Accounting Demo.app" to test that one instead of the source code. */
+/** Set to the folder of a packed app to test that one instead of the source code. On a Mac, that is "Accounting Demo.app". */
 const APP = process.env.DESKTOP_APP && resolve(process.env.DESKTOP_APP);
-const resources = join(APP ?? "", "Contents/Resources");
-const NODE = APP ? join(resources, "node") : process.execPath;
+const resources = join(APP ?? "", isWindows ? "resources" : "Contents/Resources");
+const NODE = APP ? join(resources, isWindows ? "node.exe" : "node") : process.execPath;
 const PROJECT = APP ? join(resources, "app") : ".";
-const POSTGRES = APP ? join(resources, "postgres") : `node_modules/@embedded-postgres/${process.platform}-${process.arch}/native`;
+const POSTGRES = APP ? join(resources, "postgres") : postgresFolder;
 let folder: string;
 let data: string;
 let server: { child: ChildProcess; socket: string; output: () => string };
@@ -48,8 +49,15 @@ async function logIn(send: Send, username = "malee") {
   body.set("password", DEMO_PASSWORD);
   return send(new Request(`${SITE}/login`, { method: "POST", body, headers: { origin: SITE } }));
 }
-async function query(sql: string) {
-  const client = new pg.Client({ host: dirname(server.socket), user: "demo", password: "demo", database: "accounting_demo" });
+/** PostgreSQL writes down where it listens. */
+function address(folder = data) {
+  const [pid, , , port, sockets, host] = readFileSync(join(folder, "postmaster.pid"), "utf8").split("\n");
+  return { pid: Number(pid), port: Number(port), sockets: sockets!, host: host! };
+}
+const passwordOf = (folder = data) => readFileSync(join(folder, "app-password"), "utf8");
+async function query(sql: string, password = passwordOf()) {
+  const { port, sockets, host } = address();
+  const client = new pg.Client({ host: sockets || host, port, user: "demo", password, database: "accounting_demo" });
   await client.connect();
   try {
     return (await client.query(sql)).rows;
@@ -59,11 +67,12 @@ async function query(sql: string) {
 }
 
 beforeAll(async () => {
-  folder = mkdtempSync(join(tmpdir(), "accounting-desktop-"));
+  folder = mkdtempSync(join(tmpdir(), "accounting desktop-"));
   data = join(folder, "demo");
   // Left behind by a first start that was interrupted.
-  mkdirSync(`${data}.new`);
-  writeFileSync(join(`${data}.new`, "PG_VERSION"), "17");
+  writeFileSync(`${data}.unfinished`, "");
+  mkdirSync(data);
+  writeFileSync(join(data, "PG_VERSION"), "17");
   server = await start();
 }, 60_000);
 afterAll(async () => {
@@ -102,10 +111,20 @@ test("asks itself over the socket when an action redirects, not whatever listens
 });
 
 // S7
-test("opens no port, and the site has only the role of the app", async () => {
+test.skipIf(isWindows)("opens no port", async () => {
   expect(await query("SHOW listen_addresses")).toEqual([{ listen_addresses: "" }]);
+});
+
+test.runIf(isWindows)("opens a port only to this computer, and asks for the password", async () => {
+  expect(address().host).toBe("127.0.0.1");
+  expect(await query("SHOW listen_addresses")).toEqual([{ listen_addresses: "127.0.0.1" }]);
+  await expect(query("SELECT", "demo")).rejects.toThrow("password authentication failed");
+});
+
+test("makes a password of its own, and gives the site only the role of the app", async () => {
+  expect(passwordOf()).toMatch(/^[0-9a-f]{48}$/);
   await (await logIn(open())).text();
-  expect(await query("SELECT DISTINCT usename FROM pg_stat_activity WHERE client_port = -1 AND pid <> pg_backend_pid()")).toEqual([{ usename: "accounting_app" }]);
+  expect(await query("SELECT DISTINCT usename FROM pg_stat_activity WHERE backend_type = 'client backend' AND pid <> pg_backend_pid()")).toEqual([{ usename: "accounting_app" }]);
 });
 
 test("keeps what was saved when it is closed, and when it is killed", async () => {
@@ -123,36 +142,63 @@ test("keeps what was saved when it is closed, and when it is killed", async () =
   expect(await query(count)).toEqual(before);
 }, 60_000);
 
+test("ignores what a power cut left, even when another program now has that number", async () => {
+  await stop();
+  // This test itself is the other program. PostgreSQL started an hour before the computer did.
+  const startedAt = Math.floor(Date.now() / 1000 - uptime() - 3600);
+  writeFileSync(join(data, "postmaster.pid"), [process.pid, data, startedAt, 5432, "", "", "", "ready"].join("\n"));
+  server = await start();
+  expect(address().pid).not.toBe(process.pid);
+}, 60_000);
+
+test("still opens a demo that was made before there was a password", async () => {
+  await query("ALTER ROLE demo PASSWORD 'demo'; ALTER ROLE accounting_app PASSWORD 'demo'");
+  await stop();
+  rmSync(join(data, "app-password"));
+  server = await start();
+  expect((await logIn(open())).status).toBe(303);
+}, 60_000);
+
 test("stops its database and leaves nothing behind when the window is gone", async () => {
-  const pid = Number(readFileSync(join(data, "postmaster.pid"), "utf8").split("\n")[0]);
+  const { pid, sockets } = address();
   process.kill(pid, 0);
   await stop();
   expect(() => process.kill(pid, 0)).toThrow("ESRCH");
-  expect(existsSync(dirname(server.socket))).toBe(false);
+  await expect(open()(new Request(`${SITE}/login`))).rejects.toThrow();
+  if (sockets) expect(existsSync(sockets)).toBe(false);
 });
 
-test.runIf(APP)("the packed app opens its window at the login page, and closes", async () => {
-  const child = spawn(join(APP!, "Contents/MacOS/Accounting Demo"), [`--user-data-dir=${join(folder, "window")}`, "--remote-debugging-port=0"], { stdio: ["ignore", "ignore", "pipe"] });
+test.runIf(APP)("the packed app opens its window at the login page, and stops its database when the window closes", async () => {
+  const home = join(folder, "window");
+  const child = spawn(join(APP!, isWindows ? "Accounting Demo.exe" : "Contents/MacOS/Accounting Demo"), [`--user-data-dir=${home}`, "--remote-debugging-port=0"], { stdio: "ignore" });
   const ended = once(child, "exit");
-  let output = "";
-  child.stderr.on("data", (text) => { output += String(text); });
-  let pages: { url: string }[] = [];
-  for (const end = Date.now() + 60_000; !pages.some(({ url }) => url === `${SITE}/login`); await sleep(200)) {
+  let page: { id: string; url: string } | undefined;
+  let port = "";
+  for (const end = Date.now() + 90_000; !page; await sleep(200)) {
     if (Date.now() > end || child.exitCode !== null) {
       child.kill();
-      throw new Error(`No login page: ${JSON.stringify(pages)}\n${output}`);
+      throw new Error(existsSync(join(home, "app.log")) ? readFileSync(join(home, "app.log"), "utf8") : "The app wrote no log");
     }
-    const port = /DevTools listening on ws:\/\/127\.0\.0\.1:(\d+)/.exec(output)?.[1];
-    if (port) pages = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json() as typeof pages;
+    // Chromium writes the number of the port here.
+    if (!existsSync(join(home, "DevToolsActivePort"))) continue;
+    port = readFileSync(join(home, "DevToolsActivePort"), "utf8").split("\n")[0]!;
+    const pages = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json() as { id: string; url: string }[];
+    page = pages.find(({ url }) => url === `${SITE}/login`);
   }
-  const pid = Number(readFileSync(join(folder, "window/demo/postmaster.pid"), "utf8").split("\n")[0]);
+  const { pid } = address(join(home, "demo"));
   process.kill(pid, 0);
-  child.kill();
+  await fetch(`http://127.0.0.1:${port}/json/close/${page.id}`);
   await ended;
   expect(() => process.kill(pid, 0)).toThrow("ESRCH");
-}, 90_000);
+}, 120_000);
 
 test.runIf(APP)("the packed app has the licenses of what it contains", () => {
   const names = readdirSync(join(resources, "licenses"));
   for (const name of ["Node.js.txt", "PostgreSQL.txt", "Electron.txt", "Chromium.html", "libiconv.tar.gz"]) expect(names).toContain(name);
+});
+
+// Most computers have these already, so the other tests would not notice.
+test.runIf(APP && isWindows)("the packed app brings the libraries of Visual C++", () => {
+  const names = readdirSync(join(resources, "postgres/bin")).map((name) => name.toLowerCase());
+  for (const name of ["vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll"]) expect(names).toContain(name);
 });

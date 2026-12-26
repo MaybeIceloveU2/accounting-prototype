@@ -21,7 +21,7 @@ npm run demo
 
 - เดือนมีนาคม 2569 มีใบขายที่ VAT ผิดไป 0.01 ดูคำเตือนได้ในหน้าภาษีมูลค่าเพิ่ม
 - นำเข้า `demo/try/documents-with-errors.csv` เพื่อดู error รายบรรทัด และ `demo/try/documents.csv` เพื่อบันทึกจริง
-- Mac ชิป Apple ใช้เป็นแอปที่มีหน้าต่างของตัวเองได้ โหลดจาก [Releases](https://github.com/MaybeIceloveU2/accounting-prototype/releases) ไม่ต้องมี Docker หรือ Node.js ดูวิธีเปิดครั้งแรกใน[คู่มือ](docs/USAGE.md#แอป-demo-macos)
+- Mac ชิป Apple และ Windows 11 ใช้เป็นแอปที่มีหน้าต่างของตัวเองได้ โหลดจาก [Releases](https://github.com/MaybeIceloveU2/accounting-prototype/releases) ไม่ต้องมี Docker หรือ Node.js ดูวิธีเปิดครั้งแรกใน[คู่มือ](docs/USAGE.md#แอป-demo-mac-และ-windows)
 - กด Ctrl+C เพื่อปิดเว็บ และ `npm run demo:reset` เพื่อลบข้อมูล demo และปิดฐานข้อมูล
 
 ข้อมูลทั้งหมดสมมติขึ้น Demo ใช้ฐานข้อมูล รหัสผ่าน พอร์ต และ volume ของตัวเอง และไม่ยอมทำงานกับฐานข้อมูลที่ไม่ใช่ของ demo
