@@ -110,3 +110,7 @@ The [user guide](docs/USAGE.en.md) covers installation, all commands and backups
 - There is no converter for files of the old program.
 - File errors and tax warnings are in English, while the rest of the site is in Thai.
 - Detailed payroll, e-Tax, tax filing, stock, several companies and several currencies are not supported.
+
+## License
+
+The code of this project is under the [MIT license](LICENSE). The programs and libraries inside the app keep their own licenses, see the [user guide](docs/USAGE.en.md).
