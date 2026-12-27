@@ -11,9 +11,19 @@ permissions:
   contents: read
 
 jobs:
-  mac:
-    runs-on: macos-26
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { system: mac, runner: macos-26 }
+          - { system: windows, runner: windows-2025 }
+    name: ${{ matrix.system }}
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
     env:
       NEXT_TELEMETRY_DISABLED: 1
     steps:
@@ -26,14 +36,21 @@ jobs:
         run: test "$GITHUB_REF_NAME" = "v$(node -p 'require("./package.json").version')"
       - run: npm ci
       - run: npm run app:build
-      - run: ditto -x -k dist/*.zip "$RUNNER_TEMP/app"
+      # In a folder with a Thai name, as the one of a user can be.
+      - if: runner.os == 'macOS'
+        run: |
+          ditto -x -k dist/*.zip "$HOME/แอป"
+          echo "DESKTOP_APP=$HOME/แอป/Accounting Demo.app" >> "$GITHUB_ENV"
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Expand-Archive (Get-Item dist/*.zip) "$HOME/แอป"
+          "DESKTOP_APP=$HOME/แอป/Accounting Demo" >> $env:GITHUB_ENV
       - name: Test the packed app
         run: npm run test:app
-        env:
-          DESKTOP_APP: ${{ runner.temp }}/app/Accounting Demo.app
       - uses: actions/upload-artifact@v7.0.2
         with:
-          name: mac
+          name: ${{ matrix.system }}
           path: dist/*.zip
           if-no-files-found: error
           retention-days: 1
@@ -41,7 +58,7 @@ jobs:
   # Apart from the build, so that no package of npm runs with the right to change the repository.
   release:
     if: github.ref_type == 'tag'
-    needs: mac
+    needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -57,8 +74,10 @@ jobs:
           NOTES: |
             Demo with invented data. Do not enter real data: the app has no backup.
 
-            For Macs with an Apple processor. Unpack the file and drag **Accounting Demo** to Applications. macOS blocks it the first time, because it has no signature from Apple. Go to System Settings > Privacy & Security and click **Open Anyway**.
+            - **Mac with an Apple processor:** unpack the `mac` file and drag **Accounting Demo** to Applications. macOS blocks it the first time, because it has no signature from Apple. Go to System Settings > Privacy & Security and click **Open Anyway**.
+            - **Windows 11:** right-click the `windows` file and choose Extract All, then open **Accounting Demo.exe** in the new folder. If Windows shows a blue warning, because the app has no certificate, click **More info** and then **Run anyway**.
 
             แอป Demo ใช้ข้อมูลสมมติ ห้ามใส่ข้อมูลจริงเพราะแอปไม่มี backup
 
-            สำหรับ Mac ชิป Apple แตกไฟล์แล้วลาก **Accounting Demo** ไปไว้ใน Applications ครั้งแรก macOS จะไม่ยอมเปิดเพราะแอปไม่มีลายเซ็นของ Apple ไปที่ System Settings > Privacy & Security แล้วกด **Open Anyway**
+            - **Mac ชิป Apple:** แตกไฟล์ `mac` แล้วลาก **Accounting Demo** ไปไว้ใน Applications ครั้งแรก macOS จะไม่ยอมเปิดเพราะแอปไม่มีลายเซ็นของ Apple ไปที่ System Settings > Privacy & Security แล้วกด **Open Anyway**
+            - **Windows 11:** คลิกขวาที่ไฟล์ `windows` แล้วเลือก Extract All จากนั้นเปิด **Accounting Demo.exe** ในโฟลเดอร์ใหม่ ถ้า Windows ขึ้นคำเตือนสีฟ้าเพราะแอปไม่มีใบรับรอง ให้กด **More info** แล้วกด **Run anyway**

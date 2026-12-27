@@ -34,27 +34,37 @@ PostgreSQL ของโปรเจกต์ใช้พอร์ต `5433` เ�
 ส่วน `OWNER_DATABASE_URL` เป็นเจ้าของฐานข้อมูล ใช้เฉพาะ migration, backup และจัดการผู้ใช้
 ถ้ามี `.env` จากรุ่นก่อน ให้เทียบกับ `.env.example` แล้วเพิ่มค่าที่ขาด
 
-## แอป Demo (macOS)
+## แอป Demo (Mac และ Windows)
 
 แอปมีหน้าต่างของตัวเอง และมีฐานข้อมูลกับ Node.js ในตัว คนใช้จึงไม่ต้องมี Docker, Node.js หรือโค้ดของโปรเจกต์
 ตอนนี้มีเฉพาะข้อมูลสมมติ **ห้ามใส่ข้อมูลจริง** เพราะแอปยังไม่มี backup
 
-1. โหลดไฟล์ `.zip` จาก [Releases](https://github.com/MaybeIceloveU2/accounting-prototype/releases) ใช้ได้กับ Mac ชิป Apple
+โหลดไฟล์ `.zip` จาก [Releases](https://github.com/MaybeIceloveU2/accounting-prototype/releases)
+
+**Mac ชิป Apple** ใช้ไฟล์ `mac`
+
+1. โหลดไฟล์
 2. แตกไฟล์แล้วลาก **Accounting Demo** ไปไว้ใน Applications
 3. เปิดแอป ครั้งแรก macOS จะไม่ยอมเปิดเพราะแอปไม่มีลายเซ็นของ Apple ให้ปิดคำเตือน
 4. ไปที่ System Settings > Privacy & Security เลื่อนลงไปที่ Security แล้วกด **Open Anyway**
 
+**Windows 11** ใช้ไฟล์ `windows`
+
+1. คลิกขวาที่ไฟล์ที่โหลดมา เลือก Extract All แล้วแตกไว้ในโฟลเดอร์ที่จะเก็บแอป ถ้าเปิดจากในไฟล์ `.zip` แอปจะไม่ทำงาน
+2. เปิด **Accounting Demo.exe** ในโฟลเดอร์ใหม่
+3. ถ้า Windows ขึ้นคำเตือนสีฟ้าเพราะแอปไม่มีใบรับรอง ให้กด **More info** แล้วกด **Run anyway**
+
 - ไฟล์สำหรับลองนำเข้าอยู่ในเมนู **ไฟล์ตัวอย่าง**
-- ข้อมูลและ log อยู่ใน `~/Library/Application Support/Accounting Demo` ปิดแอปแล้วลบโฟลเดอร์นี้เพื่อเริ่มใหม่
-- License ของโปรแกรมและ library ในแอปอยู่ที่ `Contents/Resources/licenses` และใน `app/node_modules` ข้างกัน คลิกขวาที่แอปแล้วเลือก Show Package Contents
+- ข้อมูลและ log อยู่ใน `~/Library/Application Support/Accounting Demo` หรือ `%APPDATA%\Accounting Demo` บน Windows ปิดแอปแล้วลบโฟลเดอร์นี้เพื่อเริ่มใหม่
+- License ของโปรแกรมและ library ในแอปอยู่ที่ `resources/licenses` และใน `app/node_modules` ข้างกัน บน Mac ให้คลิกขวาที่แอปแล้วเลือก Show Package Contents และเปิด `Contents`
 
 ### สร้างไฟล์เอง
 
-`npm run app:build` สร้างไฟล์ `.zip` ใน `dist` สำหรับ Mac ชนิดเดียวกับเครื่องที่สร้าง ต้องต่ออินเทอร์เน็ตเพื่อโหลด license
+`npm run app:build` สร้างไฟล์ `.zip` ใน `dist` สำหรับเครื่องชนิดเดียวกับเครื่องที่สร้าง ต้องต่ออินเทอร์เน็ตเพื่อโหลด license และบน Windows ต้องมี Visual Studio พร้อมเครื่องมือ C++
 ใช้ `npm run app` เพื่อเปิดจากโค้ดโดยไม่สร้างไฟล์
 
-ถ้าจะออกรุ่นใหม่ ให้แก้เลขรุ่นด้วย `npm version <เลขรุ่น> --no-git-tag-version` แล้ว merge เข้า `main` จากนั้น push tag เช่น `v0.1.0`
-GitHub จะสร้างแอป ทดสอบ และวางไฟล์ใน release แบบ draft ลองเปิดไฟล์นั้นก่อน แล้วกดเผยแพร่เอง
+ถ้าจะออกรุ่นใหม่ ให้แก้เลขรุ่นด้วย `npm version <เลขรุ่น> --no-git-tag-version` แล้ว merge เข้า `main` จากนั้น push tag เช่น `v0.2.0`
+GitHub จะสร้างแอปของ Mac และ Windows ทดสอบ และวางไฟล์ใน release แบบ draft ลองเปิดไฟล์นั้นก่อน แล้วกดเผยแพร่เอง
 
 ## คำสั่ง
 
